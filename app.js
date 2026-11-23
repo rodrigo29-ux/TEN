@@ -661,7 +661,7 @@ onAuthStateChanged(auth, async (user) => {
             document.getElementById("contenedorSelectorZona").style.display = "none";
             document.getElementById("panelGraficosAdmin").classList.add("show-admin-grid");
             configurarGraficosBase("MIS VENTAS", "Total Registradas", "Instaladas", "Por Instalar");
-            zonaActual = "Norte";
+            zonaActual = (zonaObligatoria === "lurin") ? "Lurin" : "Norte";
             
             if (document.getElementById("cardCalendarioNoc")) document.getElementById("cardCalendarioNoc").style.display = "none";
             if (document.getElementById("cardGraficoTecnicos")) document.getElementById("cardGraficoTecnicos").style.display = "none";
