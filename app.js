@@ -1489,8 +1489,52 @@ window.buscarCliente = async () => {
             }
             document.getElementById("formMapa").value = ubicacionBruta;
 
-            msg.innerText = "✅ Cliente encontrado con éxito"; 
-            msg.style.color = "var(--success)";
+            // 🔥 AUTOCOMPLETAR TIPO DE VIVIENDA Y ZONA EXACTA (NORTE Y LURÍN)
+            const selVivienda = document.getElementById("formTipoVivienda");
+            const selSubZona = document.getElementById("formSubZona");
+            const zonaBrutaExcel = String(filaLimpia["zona"] || "").trim();
+            let zonaEncontrada = false;
+
+            if (selVivienda && selSubZona && typeof window.actualizarListaZonas === "function") {
+                const normalizarZona = (txt) => String(txt || "")
+                    .toUpperCase()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "")
+                    .replace(/[^A-Z0-9]/g, "");
+
+                const zonaExcel = normalizarZona(zonaBrutaExcel);
+
+                if (zonaExcel) {
+                    for (const tipoViv of ["Casa Propia", "Condominio"]) {
+                        selVivienda.value = tipoViv;
+                        window.actualizarListaZonas();
+
+                        const opcionMatch = Array.from(selSubZona.options).find(
+                            (opt) => normalizarZona(opt.value) === zonaExcel
+                        );
+
+                        if (opcionMatch) {
+                            selSubZona.value = opcionMatch.value;
+                            zonaEncontrada = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!zonaEncontrada) {
+                    selVivienda.value = "Casa Propia";
+                    window.actualizarListaZonas();
+                    selSubZona.value = "OTRO";
+                }
+            }
+
+            if (!zonaEncontrada && zonaBrutaExcel) {
+                msg.innerText = `✅ Cliente encontrado (Zona "${zonaBrutaExcel}" → OTRO)`;
+                msg.style.color = "var(--warning)";
+            } else {
+                msg.innerText = "✅ Cliente encontrado con éxito";
+                msg.style.color = "var(--success)";
+            }
         } else {
             msg.innerText = "❌ No encontrado. Revisa el Excel."; 
             msg.style.color = "var(--danger)";
