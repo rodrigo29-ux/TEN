@@ -8208,7 +8208,119 @@ document.addEventListener('auxclick', (e) => {
     }
 });
 
-// ⚡ Menú Contextual Inteligente (Clic Derecho)
+// ⚡ Menú Contextual Inteligente (Clic Derecho - Auto-Flip estilo WhatsApp Web)
+window.reposicionarMenuContextual = () => {
+    const menu = document.getElementById("contextMenuTabla");
+    if (!menu || menu.style.display === "none") return;
+
+    const margen = 12;
+    const clickX = parseFloat(menu.dataset.clickX) || 0;
+    const clickY = parseFloat(menu.dataset.clickY) || 0;
+
+    const rect = menu.getBoundingClientRect();
+    const ancho = rect.width || 230;
+    const alto = rect.height || 260;
+
+    // Horizontal: si se sale por la derecha, abre hacia la izquierda
+    let x = clickX;
+    if (x + ancho > window.innerWidth - margen) {
+        x = clickX - ancho;
+    }
+    if (x < margen) x = margen;
+    if (x + ancho > window.innerWidth - margen) {
+        x = window.innerWidth - ancho - margen;
+    }
+
+    // Vertical: si no cabe hacia abajo, voltea hacia arriba; si aún no cabe, se ancla al borde inferior
+    let y = clickY;
+    if (y + alto > window.innerHeight - margen) {
+        y = clickY - alto;
+    }
+    if (y < margen) {
+        y = Math.max(margen, window.innerHeight - alto - margen);
+    }
+
+    menu.style.left = Math.round(x) + "px";
+    menu.style.top = Math.round(y) + "px";
+};
+
+window.toggleSubMenuTecnicosCtx = (e, btn) => {
+    if (e) e.stopPropagation();
+    const sub = document.getElementById("ctxSubMenuTecnicos");
+    if (!sub) return;
+
+    const estaAbierto = sub.style.display === "block";
+    sub.style.display = estaAbierto ? "none" : "block";
+
+    const flecha = btn ? btn.querySelector(".fa-chevron-down") : null;
+    if (flecha) {
+        flecha.style.transform = estaAbierto ? "rotate(0deg)" : "rotate(180deg)";
+    }
+
+    window.reposicionarMenuContextual();
+};
+
+// Cerrar menú contextual al hacer clic afuera, elegir una acción o presionar Esc
+if (!window._ctxMenuCloseInit) {
+    window._ctxMenuCloseInit = true;
+
+    document.addEventListener('click', () => {
+        const m = document.getElementById("contextMenuTabla");
+        if (m) m.style.display = "none";
+    });
+
+    document.addEventListener('mousedown', (e) => {
+        const m = document.getElementById("contextMenuTabla");
+        if (m && m.style.display !== "none" && e.button === 0 && !m.contains(e.target)) {
+            m.style.display = "none";
+        }
+    }, true);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === "Escape") {
+            const m = document.getElementById("contextMenuTabla");
+            if (m) m.style.display = "none";
+        }
+    });
+}
+
+window.accionCtxTabla = async (accion, extraParam, elementoHTML) => {
+    let id = window.ctxTablaIdActual;
+    if (!id) return;
+    let t = dbTrabajos.find(x => x.id === id);
+    
+    if (accion === 'editar') { window.editarTrabajo(id); } 
+    else if (accion === 'camino') { window.cambiarEstadoEnCamino(id); } 
+    else if (accion === 'atendido') { window.abrirModalCierreDirecto(id, 'atendido'); } 
+    else if (accion === 'pausar') { window.pausarTrabajo(id, t.estado); }
+    else if (accion === 'reanudar') { window.reanudarTrabajo(id, t.estadoPrevioPausa || 'en_proceso'); }
+    else if (accion === 'retencion') { window.prepararEnvioBandeja(t.dni); }
+    else if (accion === 'confirmar_asignacion') {
+        let menuTecnicos = document.getElementById("ctxSubMenuTecnicos");
+        if (!menuTecnicos) return;
+        
+        let seleccionados = Array.from(menuTecnicos.querySelectorAll('.chk-tecnico-ctx:checked')).map(c => c.value);
+        if (seleccionados.length === 0) seleccionados = ["Sin Asignar"];
+        
+        mostrarToast("⏳ Asignando técnico(s)...");
+        try {
+            const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
+            await updateDoc(doc(coleccionTrabajos, id), { tecnicos: seleccionados, estado: "pendiente" });
+            mostrarToast(`✅ Trabajo asignado a: ${seleccionados.join(", ")}`);
+            document.getElementById("contextMenuTabla").style.display = "none";
+        } catch (e) { mostrarToast("❌ Error al asignar técnico"); }
+    }
+    else if (accion === 'wsp') {
+        let telPrincipal = (t.tel || "").split("/")[0].trim();
+        let tipoIcono = t.tipoTarea === "alta" ? "🚀" : t.tipoTarea === "averia" ? "🛠️" : "📍";
+        let txtWsp = `*NUEVO TRABAJO: ${t.cliente}*\n\n${tipoIcono} *TRABAJO:* ${(t.tipoTarea || "OTROS").toUpperCase()}\n📝 *DETALLE:* ${t.detalle}\n📞 *TELÉFONO:* ${telPrincipal}\n\n📍 *DIRECCIÓN:* ${t.dir}`;
+        if(t.mapa) txtWsp += `\n🗺️ *GPS MAPA:* ${t.mapa}`;
+        if(t.linkCaja) txtWsp += `\n📦 *CAJA NAP:* ${t.linkCaja}`;
+        
+        navigator.clipboard.writeText(txtWsp).then(() => mostrarToast("✅ Formato copiado. Pégalo en WhatsApp."));
+    }
+};
+
 window.abrirMenuContextualTabla = (e, id) => {
     let isTecnico = !isAdmin && !isAdminLurin && !isWilton && !isCarlos && !isVendedor && !isCobranzas;
     if (isTecnico) return; 
@@ -8238,21 +8350,31 @@ window.abrirMenuContextualTabla = (e, id) => {
         html += `<button class="ctx-item-t" onclick="window.accionCtxTabla('reanudar')"><i class="fa-solid fa-play text-success"></i> Reanudar Orden</button>`;
     }
 
-    // Listado Dinámico de Técnicos para Asignación Rápida (CORREGIDO PARA MÚLTIPLE SELECCIÓN)
-    let listaTecnicos = zonaActual === "Norte" ? tecnicosNorte : tecnicosLurin;
-    let techsHtml = listaTecnicos.map(tec => 
-        // 1. Añadimos stopPropagation aquí también para que el clic no suba al contenedor padre y cierre el menú
-        `<label class="ctx-item-t" style="padding-left: 25px; font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 6px; user-select: none;" onclick="event.stopPropagation();">
-            <input type="checkbox" value="${tec}" class="chk-tecnico-ctx" style="margin: 0; transform: scale(1.1); cursor: pointer;" onclick="event.stopPropagation();">
+    // Listado dinámico de técnicos (respeta usuarios nuevos de Firebase y pre-marca los ya asignados)
+    let esLurin = String(zonaActual || "").toLowerCase() === "lurin";
+    let listaTecnicos = esLurin
+        ? (window.tecnicosLurinDinamico && window.tecnicosLurinDinamico.length > 0 ? window.tecnicosLurinDinamico : tecnicosLurin)
+        : (window.tecnicosNorteDinamico && window.tecnicosNorteDinamico.length > 0 ? window.tecnicosNorteDinamico : tecnicosNorte);
+
+    let asignadosActuales = Array.isArray(t.tecnicos) ? t.tecnicos : [t.tecnicos || ""];
+    let techsHtml = listaTecnicos.map(tec => {
+        let checkedAttr = asignadosActuales.includes(tec) ? "checked" : "";
+        return `<label class="ctx-item-t" style="padding-left: 25px; font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 6px; user-select: none;" onclick="event.stopPropagation();">
+            <input type="checkbox" value="${tec}" class="chk-tecnico-ctx" ${checkedAttr} style="margin: 0; transform: scale(1.1); cursor: pointer;" onclick="event.stopPropagation();">
             <span style="color: var(--text-main);">${tec}</span>
-        </label>`
-    ).join('');
+        </label>`;
+    }).join('');
     
     html += `
         <div style="position: relative;">
-            <button class="ctx-item-t" onclick="event.stopPropagation(); this.nextElementSibling.style.display = this.nextElementSibling.style.display === 'block' ? 'none' : 'block'"><i class="fa-solid fa-users text-info"></i> Asignar Técnico <i class="fa-solid fa-chevron-down" style="margin-left:auto; font-size:9px;"></i></button>
+            <button class="ctx-item-t" onclick="window.toggleSubMenuTecnicosCtx(event, this)">
+                <i class="fa-solid fa-users text-info"></i> Asignar Técnico 
+                <i class="fa-solid fa-chevron-down" style="margin-left:auto; font-size:9px; transition: transform 0.2s;"></i>
+            </button>
             <div style="display:none; background: rgba(0,0,0,0.2); border-radius: 4px; margin: 2px 6px; padding: 4px 0;" id="ctxSubMenuTecnicos" onclick="event.stopPropagation();">
-                ${techsHtml}
+                <div style="max-height: 185px; overflow-y: auto;">
+                    ${techsHtml}
+                </div>
                 <div style="padding: 6px; border-top: 1px solid var(--border); margin-top: 4px;">
                     <button class="btn-primary" style="width: 100%; font-size: 10px; padding: 6px;" onclick="event.stopPropagation(); window.accionCtxTabla('confirmar_asignacion')">Guardar Técnicos</button>
                 </div>
@@ -8265,58 +8387,13 @@ window.abrirMenuContextualTabla = (e, id) => {
     `;
     
     menu.innerHTML = html;
+    menu.style.maxHeight = "calc(100vh - 24px)";
+    menu.style.overflowY = "auto";
     menu.style.display = "block";
-    
-    let x = e.clientX; let y = e.clientY;
-    if (x + 230 > window.innerWidth) x = window.innerWidth - 230;
-    if (y + 350 > window.innerHeight) y = window.innerHeight - 350; // Margen ampliado para el submenú
-    
-    menu.style.left = x + "px";
-    menu.style.top = y + "px";
-};
 
-document.addEventListener('click', () => {
-    let m = document.getElementById("contextMenuTabla");
-    if(m) m.style.display = "none";
-});
-
-window.accionCtxTabla = async (accion, extraParam, elementoHTML) => {
-    let id = window.ctxTablaIdActual;
-    if (!id) return;
-    let t = dbTrabajos.find(x => x.id === id);
-    
-    if (accion === 'editar') { window.editarTrabajo(id); } 
-    else if (accion === 'camino') { window.cambiarEstadoEnCamino(id); } 
-    else if (accion === 'atendido') { window.abrirModalCierreDirecto(id, 'atendido'); } 
-    else if (accion === 'pausar') { window.pausarTrabajo(id, t.estado); }
-    else if (accion === 'reanudar') { window.reanudarTrabajo(id, t.estadoPrevioPausa || 'en_proceso'); }
-    else if (accion === 'retencion') { window.prepararEnvioBandeja(t.dni); }
-    else if (accion === 'confirmar_asignacion') {
-        // Recolectamos todos los técnicos marcados en el menú usando la clase específica
-        let menuTecnicos = document.getElementById("ctxSubMenuTecnicos");
-        if (!menuTecnicos) return;
-        
-        let seleccionados = Array.from(menuTecnicos.querySelectorAll('.chk-tecnico-ctx:checked')).map(c => c.value);
-        
-        if (seleccionados.length === 0) seleccionados = ["Sin Asignar"];
-        
-        mostrarToast("⏳ Asignando técnico(s)...");
-        try {
-            const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
-            await updateDoc(doc(coleccionTrabajos, id), { tecnicos: seleccionados, estado: "pendiente" });
-            mostrarToast(`✅ Trabajo asignado a: ${seleccionados.join(", ")}`);
-            document.getElementById("contextMenuTabla").style.display = "none"; // Cerramos el menú
-        } catch (e) { mostrarToast("❌ Error al asignar técnico"); }
-    }
-    else if (accion === 'wsp') {
-        let telPrincipal = (t.tel || "").split("/")[0].trim();
-        let tipoIcono = t.tipoTarea === "alta" ? "🚀" : t.tipoTarea === "averia" ? "🛠️" : "📍";
-        let txtWsp = `*NUEVO TRABAJO: ${t.cliente}*\n\n${tipoIcono} *TRABAJO:* ${(t.tipoTarea || "OTROS").toUpperCase()}\n📝 *DETALLE:* ${t.detalle}\n📞 *TELÉFONO:* ${telPrincipal}\n\n📍 *DIRECCIÓN:* ${t.dir}`;
-        if(t.mapa) txtWsp += `\n🗺️ *GPS MAPA:* ${t.mapa}`;
-        if(t.linkCaja) txtWsp += `\n📦 *CAJA NAP:* ${t.linkCaja}`;
-        
-        navigator.clipboard.writeText(txtWsp).then(() => mostrarToast("✅ Formato copiado. Pégalo en WhatsApp."));
-    }
+    menu.dataset.clickX = e.clientX;
+    menu.dataset.clickY = e.clientY;
+    window.reposicionarMenuContextual();
 };
 
 // ============================================================ //
