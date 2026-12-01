@@ -2736,12 +2736,20 @@ window.guardarTrabajo = async () => {
     let idTrabajo = document.getElementById("formTrabajoId").value;
     let estadoPrevio = document.getElementById("formEstadoActual").value;
     let vendedorManual = document.getElementById("formVendedorAlta") ? document.getElementById("formVendedorAlta").value.trim().toUpperCase() : "";
+    let usuarioActualSeguro = String(window.nombreUsuarioGlobal || nombreTecnicoLogueado || "USUARIO").trim().toUpperCase();
 
     if (tipo === "alta" || tipo === "venta_equipos") {
         if (vendedorManual !== "") {
-            data.vendedor = vendedorManual; 
-        } else if (isCarlos || isVendedor || isAdmin || isAdminLurin || isCobranzas) {
-            data.vendedor = window.nombreUsuarioGlobal; 
+            data.vendedor = vendedorManual;
+        } else if (!idTrabajo) {
+            // Ticket nuevo en "-- Autodetectar --": SIEMPRE guarda al usuario actual (incluyendo NOC, Cobranzas, Admins y Vendedores)
+            data.vendedor = usuarioActualSeguro;
+        } else {
+            // Al editar: respeta el vendedor original; solo completa si el ticket antiguo venía vacío
+            let trabajoPrevio = dbTrabajos.find((x) => x.id === idTrabajo);
+            if (!trabajoPrevio || !trabajoPrevio.vendedor) {
+                data.vendedor = String((trabajoPrevio && trabajoPrevio.creadoPor) || usuarioActualSeguro).toUpperCase();
+            }
         }
     }
 
@@ -3307,8 +3315,14 @@ window.renderizarTabla = () => {
             </div>`;
             
             let badgeCreador = "";
-            if (t.tipoTarea === "alta") {
-                if (t.vendedor) badgeCreador = `<span class="cliente-info"><span class="lbl-info" style="color:var(--danger)">VENDEDOR:</span> <b style="color:var(--danger);">${t.vendedor}</b></span>`;
+            if (t.tipoTarea === "alta" || t.tipoTarea === "venta_equipos") {
+                let nomVendedor = t.vendedor || t.creadoPor || "";
+                if (nomVendedor !== "") {
+                    badgeCreador = `<span class="cliente-info"><span class="lbl-info" style="color:var(--danger)">VENDEDOR:</span> <b style="color:var(--danger);">${nomVendedor}</b></span>`;
+                }
+                if (t.creadoPor && t.vendedor && String(t.creadoPor).toUpperCase() !== String(t.vendedor).toUpperCase()) {
+                    badgeCreador += `<span class="cliente-info"><span class="lbl-info" style="color:var(--info)">REGISTRÓ:</span> <b style="color:var(--info);">${t.creadoPor}</b></span>`;
+                }
             } else {
                 let autor = t.creadoPor || t.vendedor || ""; 
                 if (autor !== "") badgeCreador = `<span class="cliente-info"><span class="lbl-info" style="color:var(--info)">USUARIO:</span> <b style="color:var(--info);">${autor}</b></span>`;
@@ -3541,39 +3555,109 @@ window.cambiarEstadoEnCamino = async (id) => {
 // ==========================================
 // SISTEMA DE PAUSA DE ÓRDENES (ADMIN / NOC)
 // ==========================================
-window.pausarTrabajo = async (id, estadoActual) => {
-    if (!confirm("¿Seguro que deseas PAUSAR esta orden?\n\nAl hacerlo, la orden se bloqueará y el técnico quedará libre para poder tomar otros trabajos (como una Limpieza de Caja) mientras tanto.")) return;
-    
-    mostrarToast("⏳ Pausando orden...");
-    try {
-        const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
-        await updateDoc(doc(coleccionTrabajos, id), { 
-            estado: "pausado",
-            estadoPrevioPausa: estadoActual // Guardamos memoria de si estaba en camino o en proceso
-        });
-        mostrarToast("⏸️ Orden pausada correctamente.");
-    } catch (e) {
-        console.error(e);
-        mostrarToast("❌ Error al pausar la orden.");
-    }
+window.pausarTrabajo = (id, estadoActual) => {
+    const prev = document.getElementById("modalPausaDinamico");
+    if (prev) prev.remove();
+
+    const overlay = document.createElement("div");
+    overlay.id = "modalPausaDinamico";
+    overlay.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(5px); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; animation: fadeIn 0.2s ease-out;";
+
+    overlay.innerHTML = `
+        <div style="background:var(--bg-panel); border:1px solid var(--border); padding:28px 24px; border-radius:16px; text-align:center; max-width:380px; width:100%; box-shadow:0 20px 40px rgba(0,0,0,0.45); position:relative;">
+            <div style="width:64px; height:64px; border-radius:50%; background:rgba(245,158,11,0.14); border:2px solid var(--warning); color:var(--warning); display:flex; align-items:center; justify-content:center; font-size:1.8rem; margin:0 auto 16px;">
+                <i class="fa-solid fa-pause"></i>
+            </div>
+            <h3 style="color:var(--text-main); font-size:1.25rem; font-weight:900; margin:0 0 10px;">¿Pausar esta orden?</h3>
+            <p style="color:var(--text-muted); font-size:0.88rem; margin:0 0 22px; line-height:1.5;">
+                La orden quedará <b style="color:var(--warning);">bloqueada temporalmente</b> y el técnico quedará libre para tomar otros trabajos (como una Limpieza de Caja) mientras tanto.
+            </p>
+            <div style="display:flex; gap:10px;">
+                <button id="btnCancelarPausa" style="flex:1; background:transparent; border:1px solid var(--border); color:var(--text-muted); padding:11px; border-radius:10px; font-weight:700; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='var(--bg-app)'" onmouseout="this.style.background='transparent'">Cancelar</button>
+                <button id="btnConfirmarPausa" style="flex:1; background:var(--warning); color:#0f172a; border:none; padding:11px; border-radius:10px; font-weight:900; cursor:pointer; transition:0.2s; box-shadow:0 4px 12px rgba(245,158,11,0.35);">
+                    <i class="fa-solid fa-pause"></i> Sí, Pausar
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+    document.getElementById("btnCancelarPausa").onclick = () => overlay.remove();
+
+    document.getElementById("btnConfirmarPausa").onclick = async () => {
+        const btn = document.getElementById("btnConfirmarPausa");
+        btn.disabled = true;
+        btn.style.opacity = "0.7";
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Pausando...`;
+
+        try {
+            const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
+            await updateDoc(doc(coleccionTrabajos, id), {
+                estado: "pausado",
+                estadoPrevioPausa: estadoActual
+            });
+            mostrarToast("⏸️ Orden pausada correctamente.");
+        } catch (e) {
+            console.error(e);
+            mostrarToast("❌ Error al pausar la orden.");
+        } finally {
+            overlay.remove();
+        }
+    };
 };
 
-window.reanudarTrabajo = async (id, estadoAConvertir) => {
-    let estadoLimpio = estadoAConvertir.toUpperCase().replace("_", " ");
-    if (!confirm(`¿Deseas REANUDAR esta orden?\n\nVolverá al panel del técnico en estado "${estadoLimpio}".`)) return;
-    
-    mostrarToast("⏳ Reanudando...");
-    try {
-        const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
-        await updateDoc(doc(coleccionTrabajos, id), { 
-            estado: estadoAConvertir,
-            estadoPrevioPausa: null
-        });
-        mostrarToast("▶️ Orden reanudada. El técnico vuelve a estar ocupado.");
-    } catch (e) {
-        console.error(e);
-        mostrarToast("❌ Error al reanudar la orden.");
-    }
+window.reanudarTrabajo = (id, estadoAConvertir) => {
+    const prev = document.getElementById("modalReanudarDinamico");
+    if (prev) prev.remove();
+
+    const estadoLimpio = String(estadoAConvertir || "en_proceso").toUpperCase().replace(/_/g, " ");
+    const overlay = document.createElement("div");
+    overlay.id = "modalReanudarDinamico";
+    overlay.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.65); backdrop-filter:blur(5px); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; animation: fadeIn 0.2s ease-out;";
+
+    overlay.innerHTML = `
+        <div style="background:var(--bg-panel); border:1px solid var(--border); padding:28px 24px; border-radius:16px; text-align:center; max-width:380px; width:100%; box-shadow:0 20px 40px rgba(0,0,0,0.45); position:relative;">
+            <div style="width:64px; height:64px; border-radius:50%; background:rgba(16,185,129,0.14); border:2px solid var(--success); color:var(--success); display:flex; align-items:center; justify-content:center; font-size:1.8rem; margin:0 auto 16px;">
+                <i class="fa-solid fa-play"></i>
+            </div>
+            <h3 style="color:var(--text-main); font-size:1.25rem; font-weight:900; margin:0 0 10px;">¿Reanudar esta orden?</h3>
+            <p style="color:var(--text-muted); font-size:0.88rem; margin:0 0 22px; line-height:1.5;">
+                La orden volverá al panel del técnico en estado <b style="color:var(--success);">${estadoLimpio}</b> y el técnico volverá a figurar ocupado.
+            </p>
+            <div style="display:flex; gap:10px;">
+                <button id="btnCancelarReanudar" style="flex:1; background:transparent; border:1px solid var(--border); color:var(--text-muted); padding:11px; border-radius:10px; font-weight:700; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='var(--bg-app)'" onmouseout="this.style.background='transparent'">Cancelar</button>
+                <button id="btnConfirmarReanudar" style="flex:1; background:var(--success); color:#fff; border:none; padding:11px; border-radius:10px; font-weight:900; cursor:pointer; transition:0.2s; box-shadow:0 4px 12px rgba(16,185,129,0.35);">
+                    <i class="fa-solid fa-play"></i> Sí, Reanudar
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+    document.getElementById("btnCancelarReanudar").onclick = () => overlay.remove();
+
+    document.getElementById("btnConfirmarReanudar").onclick = async () => {
+        const btn = document.getElementById("btnConfirmarReanudar");
+        btn.disabled = true;
+        btn.style.opacity = "0.7";
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Reanudando...`;
+
+        try {
+            const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
+            await updateDoc(doc(coleccionTrabajos, id), {
+                estado: estadoAConvertir,
+                estadoPrevioPausa: null
+            });
+            mostrarToast("▶️ Orden reanudada. El técnico vuelve a estar ocupado.");
+        } catch (e) {
+            console.error(e);
+            mostrarToast("❌ Error al reanudar la orden.");
+        } finally {
+            overlay.remove();
+        }
+    };
 };
 
 // ============================================================ //
