@@ -11107,7 +11107,7 @@ window.limpiarEventosArcade = () => {
 };
 
 // 🔥 VARIABLES GLOBALES DEL ARCADE (NUBE)
-window.arcadeScoresGlobal = { snake: [], flappy: [], dino: [], breakout: [], invaders: [] };
+window.arcadeScoresGlobal = { snake: [], flappy: [], dino: [], breakout: [], invaders: [], donkeykong: [] };
 window.arcadeListener = null;
 window.juegoArcadeActivo = null;
 
@@ -11119,7 +11119,7 @@ window.iniciarEscuchaArcade = async () => {
         const colArcade = collection(db, "artifacts", appId, "public", "data", "arcade_scores");
 
         window.arcadeListener = onSnapshot(query(colArcade), (snapshot) => {
-            let scores = { snake: [], flappy: [], dino: [], breakout: [], invaders: [] };
+            let scores = { snake: [], flappy: [], dino: [], breakout: [], invaders: [], donkeykong: [] };
             snapshot.forEach(docSnap => {
                 let d = docSnap.data();
                 if (d.nombre !== "Técnico" && d.nombre !== "Invitado" && scores[d.juego]) scores[d.juego].push(d);
@@ -11288,6 +11288,7 @@ window.abrirMenuArcade = () => {
                 <button onclick="window.iniciarJuego('dino')" style="padding: 15px; background: rgba(245, 158, 11, 0.1); border: 2px solid var(--warning); color: white; font-size: 1.1rem; border-radius: 8px; cursor:pointer; font-weight:bold; transition:0.2s;">🦖 TÉCNICO EN APUROS</button>
                 <button onclick="window.iniciarJuego('breakout')" style="padding: 15px; background: rgba(34, 197, 94, 0.1); border: 2px solid #22c55e; color: white; font-size: 1.1rem; border-radius: 8px; cursor:pointer; font-weight:bold; transition:0.2s;">🧱 BREAKOUT INFINITO</button>
                 <button onclick="window.iniciarJuego('invaders')" style="padding: 15px; background: rgba(239, 68, 68, 0.1); border: 2px solid #ef4444; color: white; font-size: 1.1rem; border-radius: 8px; cursor:pointer; font-weight:bold; transition:0.2s;">👾 SPACE INVADERS</button>
+                <button onclick="window.abrirDonkeyKong()" style="padding: 15px; background: rgba(248, 152, 40, 0.1); border: 2px solid #f89828; color: white; font-size: 1.1rem; border-radius: 8px; cursor:pointer; font-weight:bold; transition:0.2s;">🦍 DONKEY KONG</button>
                 <button onclick="window.cerrarArcade()" style="margin-top:20px; padding: 10px; background:transparent; border:none; color:var(--text-muted); text-decoration:underline; font-size: 1rem; cursor:pointer;">Salir del Arcade</button>
             </div>
         </div>
@@ -11300,6 +11301,17 @@ window.volverMenuArcade = () => {
     window.juegoArcadeActivo = null;
     window.limpiarEventosArcade();
     document.getElementById("pantallaJuego").style.display = "none"; document.getElementById("listaJuegos").style.display = "flex";
+};
+
+// 🦍 Donkey Kong: carga bajo demanda de dk_arcade.js / dk_arcade.css (juego aislado en su propio archivo)
+window.abrirDonkeyKong = () => {
+    if (window.DKArcade) { window.DKArcade.abrir(); return; }
+    if (!window._dkCargando) {
+        const lk = new Promise((ok) => { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = "dk_arcade.css?v=1"; l.onload = ok; l.onerror = ok; document.head.appendChild(l); });
+        const js = new Promise((ok, no) => { const s = document.createElement("script"); s.src = "dk_arcade.js?v=1"; s.onload = ok; s.onerror = () => no(new Error("dk")); document.head.appendChild(s); });
+        window._dkCargando = Promise.all([lk, js]);
+    }
+    window._dkCargando.then(() => window.DKArcade.abrir()).catch(() => { window._dkCargando = null; alert("No se pudo cargar Donkey Kong. Revisa tu conexión e inténtalo de nuevo."); });
 };
 
 // ======================= ALERTA VISUAL EN CANVAS ======================= //
