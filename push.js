@@ -70,13 +70,13 @@ async function suscribir() {
 function pintar(estado) {
     if (!boton) return;
     const vistas = {
-        inactivo: ["🔔 Activar avisos", "Recibe avisos aunque la app esté cerrada", "var(--accent)"],
+        inactivo: ['🔔<span class="push-texto">Activar avisos</span>', "Recibe avisos aunque la app esté cerrada", "var(--accent)"],
         activo: ["🔔 ✓", "Avisos activados. Toca para enviar una prueba", "var(--success)"],
         bloqueado: ["🔕", "Avisos bloqueados. Toca para ver cómo activarlos", "var(--danger)"],
         cargando: ["⏳", "Un momento...", "var(--border)"]
     };
     const [texto, titulo, color] = vistas[estado];
-    boton.textContent = texto;
+    boton.innerHTML = texto; // textos fijos, definidos arriba
     boton.title = titulo;
     boton.style.borderColor = color;
     boton.dataset.estado = estado;

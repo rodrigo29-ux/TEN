@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v7"; // v7: avisos Web Push
+const CACHE_NAME = "ten-app-v8"; // v8: barra superior móvil
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",

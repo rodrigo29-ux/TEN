@@ -216,3 +216,30 @@
     #calendarioGeneral .fc { min-width: 520px; }
     .fc .fc-toolbar { flex-wrap: wrap; gap: 8px; }
 }
+
+/* ---------- Barra superior en celulares ----------
+   El selector de zona muestra su texto completo; los botones se compactan. */
+@media (max-width: 600px) {
+    .app-topbar { padding: 0 8px !important; gap: 6px; }
+    .topbar-left { gap: 6px; flex-shrink: 0; }
+    .topbar-right { gap: 3px !important; flex-shrink: 0; margin-left: auto; }
+    .topbar-left .zone-selector-container { max-width: none !important; padding: 4px 6px !important; gap: 0; flex-shrink: 0; }
+    .zone-selector-container i { display: none; }
+    .topbar-btn { flex-shrink: 0; }
+    .topbar-btn.btn-push { width: 30px !important; min-width: 0; padding: 0; border-radius: 50%; }
+    .btn-push .push-texto { display: none; }
+}
+
+@media (max-width: 389px) {
+    .app-topbar { padding: 0 5px !important; gap: 3px; }
+    .topbar-left { gap: 3px; }
+    .topbar-right { gap: 2px !important; }
+    .topbar-btn, .topbar-btn.btn-push { width: 28px !important; height: 28px !important; font-size: 0.78rem !important; }
+    .topbar-left .zone-selector-container { padding: 3px 4px !important; }
+    .zone-select { font-size: 0.68rem !important; }
+}
+
+/* Muy angostos (320px): si no cabe todo, los botones bajan a una segunda fila */
+@media (max-width: 339px) {
+    .app-topbar { flex-wrap: wrap; height: auto; min-height: 70px; padding-top: 6px !important; padding-bottom: 6px !important; }
+}
