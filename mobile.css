@@ -1,0 +1,218 @@
+/* =========================================================
+   VISTA MÓVIL. Se carga al final de cada página.
+   Todo va dentro de media queries: la vista de PC no cambia.
+   ========================================================= */
+
+/* Celulares (vertical) y pantallas táctiles de poca altura (horizontal) */
+@media (max-width: 900px), (pointer: coarse) and (max-height: 600px) {
+
+    /* ---------- Altura visible real (sin las barras del navegador) ---------- */
+    body,
+    .app-layout,
+    .app-sidebar,
+    .sidebar-overlay {
+        height: 100vh !important;
+        height: 100dvh !important;
+    }
+    body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+
+    .app-main { min-width: 0; min-height: 0; }
+    .app-content {
+        height: auto !important;
+        min-height: 0;
+        overscroll-behavior: contain;
+        padding-bottom: calc(100px + env(safe-area-inset-bottom)) !important;
+    }
+
+    /* Menú lateral: con poca altura se desplaza completo */
+    .app-sidebar {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+    .app-sidebar .sidebar-header,
+    .app-sidebar .sidebar-user { flex-shrink: 0; }
+    .app-sidebar .sidebar-nav { flex: 1 0 auto; overflow: visible; }
+
+    /* ---------- Modales ---------- */
+    .modal-overlay {
+        width: 100% !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        padding: max(8px, env(safe-area-inset-top)) 0 max(8px, env(safe-area-inset-bottom));
+        /* Sobre la barra superior (1000) y el menú (1005), bajo SweetAlert (1060).
+           Sin !important: respeta los z-index definidos en cada modal. */
+        z-index: 1050;
+    }
+    .modal-overlay > .modal-content.modal-v2 {
+        max-height: 100% !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 24px !important;
+        scroll-padding-bottom: 90px;
+    }
+
+    /* Botones principales fijos al pie del modal */
+    .modal-overlay > .modal-content.modal-v2:has(> .modal-buttons:last-child) { padding-bottom: 0 !important; }
+    .modal-content.modal-v2 > .modal-buttons:last-child {
+        position: sticky;
+        bottom: 0;
+        z-index: 60;
+        flex-shrink: 0;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 16px -15px 0 !important;
+        padding: 12px 15px !important;
+        background: var(--bg-panel);
+        border-top: 1px solid var(--border);
+    }
+    .modal-content.modal-v2 > .modal-buttons:last-child > button { flex: 1 1 120px; min-height: 44px; justify-content: center; }
+
+    /* Modales en columna: se desplaza el modal entero y nada se aplasta */
+    .modal-overlay > .modal-content.modal-fullscreen,
+    #modalFiltroBD > .modal-content.modal-v2,
+    #modalCajasNAP > .modal-content.modal-v2 {
+        height: 100% !important;
+        overflow-y: auto !important;
+    }
+    .modal-content.modal-v2[style*="flex-direction: column"] > *,
+    .modal-content.modal-fullscreen > * { flex-shrink: 0 !important; }
+
+    .modal-content.modal-v2 > .table-wrapper {
+        flex: 0 0 auto !important;
+        min-height: 160px !important;
+        max-height: 65vh !important;
+        max-height: 65dvh !important;
+        overflow: auto !important;
+        overscroll-behavior: contain;
+    }
+    #calendarioGeneral {
+        flex: 0 0 auto !important;
+        height: 480px !important;
+        overflow-x: auto;
+    }
+    #modalCobertura .map-container-frame {
+        flex: 0 0 auto !important;
+        height: 50vh;
+        height: 50dvh;
+        min-height: 260px !important;
+    }
+
+    /* Buscador de Cajas NAP: en columna, sin huecos ni botón fuera de la pantalla */
+    #modalCajasNAP .form-group > div { flex: 0 0 auto !important; width: 100%; min-width: 0 !important; }
+    #modalCajasNAP .modal-content > .form-group { flex-grow: 0 !important; }
+    #txtBuscarCajaNAP { min-width: 0; }
+
+    /* Diálogos creados desde app.js (confirmaciones y avisos) */
+    body > div[style*="position: fixed"][style*="justify-content: center"] {
+        align-items: safe center !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    #modalEdicionNAPDinamico > div {
+        max-height: calc(100% - 16px) !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    #modalEdicionNAPDinamico > div > * { flex-shrink: 0; }
+    #modalEdicionNAPDinamico #edNapPuertosContainer { flex: 0 0 auto !important; overflow: visible !important; }
+    #modalEdicionNAPDinamico #btnGuardarEdicionNAP { position: sticky; bottom: 0; }
+
+    #contextMenuTabla { max-height: calc(100dvh - 24px) !important; }
+
+    /* ---------- Login y pantallas de bloqueo ---------- */
+    #login-view,
+    #bloqueoAsistencia,
+    .pantalla-bloqueo-rrhh {
+        height: 100vh !important;
+        height: 100dvh !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    #login-view { align-items: safe center !important; padding: 12px 0; }
+    #login-view .login-glass-bg { position: fixed; }
+    #login-view .login-card-premium { flex-shrink: 0; }
+    #bloqueoAsistencia,
+    .pantalla-bloqueo-rrhh { justify-content: safe center !important; }
+    #bloqueoAsistencia > *,
+    .pantalla-bloqueo-rrhh > * { flex-shrink: 0; }
+
+    /* ---------- Módulos ---------- */
+    /* Radar */
+    .radar-container { height: 100vh; height: 100dvh; width: 100% !important; }
+    .radar-header { flex-wrap: wrap; gap: 8px; padding: 10px 12px !important; }
+    .radar-container .tecnicos-panel {
+        top: auto;
+        left: 8px;
+        right: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom));
+        width: auto;
+        max-height: 45%;
+    }
+
+    /* Reclamos */
+    .app-layout > div[style*="height: 100vh"] { height: 100dvh !important; min-width: 0; }
+    .container-reclamos {
+        flex: 1;
+        height: auto !important;
+        min-height: 0;
+        padding: 12px 12px calc(40px + env(safe-area-inset-bottom)) !important;
+    }
+    .container-reclamos .tabs { flex-wrap: wrap; }
+    .reclamos-grid { grid-template-columns: minmax(0, 1fr) !important; }
+
+    /* Programación (Tailwind) */
+    body.h-screen,
+    body.h-screen main.h-screen,
+    body.h-screen #sidebar { height: 100vh !important; height: 100dvh !important; }
+    body.h-screen #sidebar { bottom: auto; overflow-y: auto; }
+}
+
+/* Solo ancho móvil: aquí styles.css convierte las tablas en tarjetas */
+@media (max-width: 900px) {
+
+    /* El menú de Estado y otros desplegables no deben cortarse */
+    .control-panel { overflow: visible !important; }
+
+    /* Inventario OLT: su altura en línea depende de 100vh */
+    #vistaOlt .table-wrapper { min-height: 60vh !important; min-height: 60dvh !important; }
+
+    /* Calendario, Cajas NAP, estadísticas y PDF siguen siendo tablas */
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) table,
+    table.last-installs-table { display: table; }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) thead { display: table-header-group; }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tbody { display: table-row-group; }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tr { display: table-row; }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) :is(th, td) { display: table-cell; }
+
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) thead tr { position: static; }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tbody tr {
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+        margin: 0;
+        padding: 0;
+        position: static;
+    }
+    :is(#modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tbody tr td {
+        padding: 8px 6px !important;
+        border-bottom: 1px solid var(--border) !important;
+    }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tbody tr td:first-child {
+        position: relative;
+        top: auto;
+        right: auto;
+        text-align: inherit;
+    }
+    :is(#modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tbody tr td:first-child { padding: 8px 6px !important; }
+    :is(.fc, #modalCajasNAP, .last-installs-table, #zonaImpresionPDF) tbody tr td:first-child span:not(.estado-punto) { display: revert; }
+    .fc :is(th, td) { border: 1px solid var(--border) !important; padding: 0 !important; }
+
+    /* Desplazamiento horizontal contenido */
+    #modalCajasNAP table { min-width: 420px; }
+    table.last-installs-table { min-width: 520px; }
+    #calendarioGeneral .fc { min-width: 520px; }
+    .fc .fc-toolbar { flex-wrap: wrap; gap: 8px; }
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v5"; // 🔥 Cambiamos a v5 para obligar a todos los celulares a actualizarse
+const CACHE_NAME = "ten-app-v6"; // v6: correcciones de vista móvil
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",
@@ -6,6 +6,7 @@ const ASSETS_TO_CACHE = [
   "./modulo_retencion.html",
   "./modulo_programacion.html",
   "./styles.css",
+  "./mobile.css",
   "./app.js",
   "./logo.png",
   "./logo-192.png",
