@@ -34,17 +34,9 @@
     
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="logo-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
 
-    <!-- CÓDIGO DE ONESIGNAL (Notificaciones Push) -->
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-    <script>
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-    await OneSignal.init({
-      appId: "fe57a0bf-5554-430d-a1ea-0eecbc2d0310",
-    });
-  });
-</script>
     <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
@@ -497,6 +489,8 @@
                     <button type="button" id="btnBuzon" class="topbar-btn" style="position: relative;" onclick="window.abrirBuzon()" title="Mi Buzón">
                         <i class="fa-solid fa-envelope"></i>
                     </button>
+                    <!-- AVISOS PUSH EN ESTE DISPOSITIVO (lo controla push.js) -->
+                    <button type="button" id="btnPush" class="topbar-btn" style="display: none; width: auto !important; min-width: 30px; padding: 0 10px; border-radius: 20px; font-size: 11px; font-weight: 900; white-space: nowrap;">🔔 Activar avisos</button>
                     <!-- BOTÓN DE NOTIFICACIONES CON BADGE (Globo Rojo) -->
                     <button type="button" id="btn-notificaciones" class="topbar-btn" style="position: relative;" title="Alertas" onclick="window.abrirModalNotificacionesGeneral()">
                         <i class="fa-solid fa-bell"></i>
@@ -3089,7 +3083,8 @@
     };
 </script>
 
-<script type="module" src="app.js?v=1000"></script>
+<script type="module" src="app.js?v=1001"></script>
+<script type="module" src="push.js?v=1"></script>
 
 <!-- REGISTRO DEL SERVICE WORKER (Para instalar la PWA) -->
 <script>

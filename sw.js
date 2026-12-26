@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v6"; // v6: correcciones de vista móvil
+const CACHE_NAME = "ten-app-v7"; // v7: avisos Web Push
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   "./styles.css",
   "./mobile.css",
   "./app.js",
+  "./push.js",
   "./logo.png",
   "./logo-192.png",
   "./logo-512.png",
@@ -58,6 +59,7 @@ self.addEventListener("fetch", (event) => {
   if (event.request.url.includes("firestore.googleapis.com") || 
       event.request.url.includes("supabase.co") || 
       event.request.url.includes("chrome-extension") ||
+      event.request.url.includes("/api/") ||
       event.request.method !== "GET") {
       return;
   }
@@ -79,5 +81,34 @@ self.addEventListener("fetch", (event) => {
             return cachedResponse;
         }
       })
+  );
+});
+
+// ============================================================
+// AVISOS PUSH (llegan aunque la app esté cerrada)
+// ============================================================
+self.addEventListener("push", (event) => {
+  let aviso = {};
+  try { aviso = event.data.json(); } catch (e) { /* aviso sin datos */ }
+  event.waitUntil(
+    self.registration.showNotification(aviso.titulo || "TEN NOC", {
+      body: aviso.cuerpo || "Tienes una novedad en la plataforma.",
+      icon: "logo-192.png",
+      badge: "logo-192.png",
+      tag: aviso.tag,
+      renotify: !!aviso.tag,
+      vibrate: [200, 100, 200]
+    })
+  );
+});
+
+// Al tocar el aviso: enfoca la plataforma si está abierta, o la abre
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
+      const abierta = ventanas.find((v) => v.url.startsWith(self.registration.scope));
+      return abierta ? abierta.focus() : clients.openWindow("./index.html");
+    })
   );
 });

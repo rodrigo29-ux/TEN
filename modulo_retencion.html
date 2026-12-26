@@ -1054,6 +1054,7 @@ window.ejecutarBajaMasiva = async () => {
         let batch = writeBatch(db);
         let contador = 0;
         let batches = [];
+        const avisos = [];
 
         seleccionados.forEach(chk => {
             let idRetencion = chk.value;
@@ -1079,6 +1080,8 @@ window.ejecutarBajaMasiva = async () => {
                     notas: notaBaja
                 });
 
+                avisos.push({ trabajoId: newDocRef.id, ahora: [tecnicoAsignado] });
+
                 let retRef = doc(coleccionTrabajos, idRetencion);
                 batch.update(retRef, {
                     estadoLlamada: "Retiro Definitivo",
@@ -1094,6 +1097,7 @@ window.ejecutarBajaMasiva = async () => {
 
         if (contador > 0) batches.push(batch.commit());
         await Promise.all(batches);
+        window.tenPush?.asignacion(avisos);
 
         window.limpiarSeleccionMasiva();
         mostrarToast(`✅ ¡Éxito! Se generaron ${seleccionados.length} bajas en la bandeja del NOC.`);
@@ -1415,7 +1419,7 @@ window.guardarGestionLlamada = async () => {
 
                 if (t.notas) notaBaja += ` | Notas Previas: ${t.notas}`;
 
-                await addDoc(coleccionTrabajos, {
+                const orden = await addDoc(coleccionTrabajos, {
                     tipoTarea: tipo,
                     cliente: t.cliente || "Sin Nombre",
                     dni: t.dni || "",
@@ -1431,6 +1435,7 @@ window.guardarGestionLlamada = async () => {
                     detalle: detalle,
                     notas: notaBaja
                 });
+                window.tenPush?.asignacion([{ trabajoId: orden.id, ahora: [tecnicoNoc] }]);
                 mostrarToast(estado === "Equipos Ya Recogidos" ? "🚀 ¡Orden enviada al NOC para eliminar de Mikrowisp!" : "🚀 ¡Orden de baja programada en el NOC!");
             }
         }
@@ -1486,6 +1491,7 @@ window.confirmarEnvioNoc = async () => {
         });
 
         await batch.commit();
+        window.tenPush?.asignacion([{ trabajoId: nuevoDocRef.id, ahora: [tecnico] }]);
 
         window.cerrarModalEnvioNoc(); 
         mostrarToast("🚀 ¡Orden programada y derivada al NOC!");
@@ -1708,5 +1714,6 @@ function mostrarToast(msg) { let t = document.getElementById("toast"); t.innerHT
 document.addEventListener('click', (e) => { if (e.target.classList.contains('modal-overlay')) e.target.style.display = 'none'; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none'); });
 </script>
+<script type="module" src="push.js?v=1"></script>
 </body>
 </html>

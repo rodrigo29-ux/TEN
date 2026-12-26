@@ -10,7 +10,7 @@ El sistema optimiza el control de cuadrillas en campo, la gestión de inventario
 *   **Inventario OLT / NAP Inteligente:** Mapeo de cajas NAP y validación matemática de disponibilidad de puertos antes de asignar una instalación, evitando colisiones de red.
 *   **Rastreo y Geolocalización (GIS):** Integración con Google Maps para ubicar cajas NAP, empalmes (mufas) y seguimiento de rutas de las cuadrillas.
 *   **Control de Accesos por Roles:** Vistas dinámicas, filtros y bloqueo de módulos específicos para Administradores, Soporte NOC, Coordinadores Comerciales y Técnicos de Campo.
-*   **Bandeja de Mensajería y Notificaciones Push:** Sistema de comunicaciones interno y alertas en tiempo real (vía OneSignal) para derivaciones entre áreas y gestión de cobranzas.
+*   **Bandeja de Mensajería y Notificaciones Push:** Sistema de comunicaciones interno y avisos Web Push (con la app cerrada) para asignaciones, derivaciones y menciones.
 *   **Exportación y Reportes Ejecutivos:** Generación de dashboards estadísticos, reportes PDF y exportación limpia a Excel (Kardex de almacén y rendimiento de técnicos).
 
 ## Stack Tecnológico

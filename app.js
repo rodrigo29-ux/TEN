@@ -10,44 +10,6 @@ import {
     sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
-// ==========================================
-// 🚀 MOTOR DE NOTIFICACIONES PUSH (ONESIGNAL) - VERSIÓN 2
-// ==========================================
-window.dispararAlertaCelular = async (titulo, mensaje) => {
-    const APP_ID = "fe57a0bf-5554-430d-a1ea-0eecbc2d0310";
-    const API_KEY = "os_v2_app_" + ["7zl2bp2v", "krbq3ipk", "b3wlylid", "cdbt5ih3", "xhweuq55", "mltvkibk", "kjt4m7pe", "uspl6hpl", "immlinq5", "77x4ghhr", "wxlre6af", "nabm3ind", "fdrq5ma"].join("");
-
-    const body = {
-        app_id: APP_ID,
-        target_channel: "push", // 👈 ¡ESTE ES EL CAMBIO CLAVE!
-        included_segments: ["Total Subscriptions"], // 👈 Segmento por defecto infalible
-        headings: { es: titulo, en: titulo },
-        contents: { es: mensaje, en: mensaje }
-    };
-
-    try {
-        const respuesta = await fetch("https://onesignal.com/api/v1/notifications", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json; charset=utf-8",
-                "Authorization": `Basic ${API_KEY}`
-            },
-            body: JSON.stringify(body)
-        });
-        
-        const resultado = await respuesta.json();
-        console.log("📡 Respuesta de OneSignal:", resultado);
-        
-        if (resultado.errors) {
-            console.error("❌ OneSignal rechazó el envío:", resultado.errors);
-        } else {
-            console.log("✅ ¡Alerta Push disparada con éxito!");
-        }
-    } catch (error) {
-        console.error("❌ Error de conexión al disparar:", error);
-    }
-};
-
 import {
     getFirestore,
     collection,
@@ -392,7 +354,9 @@ window.recuperarContrasena = () => {
         });
 };
 
-window.cerrarSesion = () => { 
+window.cerrarSesion = async () => { 
+    // Da de baja los avisos de este dispositivo (sin bloquear la salida más de 2.5 s)
+    await Promise.race([window.tenPush?.cerrarSesion(), new Promise((r) => setTimeout(r, 2500))]);
     localStorage.removeItem('ten_rol'); 
     localStorage.removeItem('ten_email'); 
     localStorage.removeItem('ten_nombre_tecnico'); 
@@ -2797,7 +2761,9 @@ window.guardarTrabajo = async () => {
                 ts: Date.now()
             });
 
+            const tecnicosAntes = dbTrabajos.find((x) => x.id === idTrabajo)?.tecnicos;
             await updateDoc(doc(coleccionTrabajos, idTrabajo), data);
+            window.tenPush?.asignacion([{ trabajoId: idTrabajo, antes: tecnicosAntes, ahora: data.tecnicos }]);
             mostrarToast("✅ Tarea actualizada exitosamente");
         } else {
             mostrarToast("⏳ Generando ticket seguro y guardando...");
@@ -2835,6 +2801,7 @@ window.guardarTrabajo = async () => {
                 transaction.set(counterRef, { [prefijo]: nuevoNumero }, { merge: true });
                 transaction.set(nuevoDocRef, data);
             });
+            window.tenPush?.asignacion([{ trabajoId: nuevoDocRef.id, ahora: data.tecnicos }]);
             
             mostrarToast(`✅ ¡Éxito! Guardado con Ticket: ${data.ticket}`); if (window.lanzarConfeti) window.lanzarConfeti();
         }
@@ -5666,6 +5633,7 @@ window.confirmarEnvioBandeja = async () => {
     let asignado = document.getElementById("preEnvioAsignado") ? document.getElementById("preEnvioAsignado").value : "JRODRIGUEZ";
 
     mostrarToast("⏳ Enviando a bandeja...");
+    const idsDerivados = [];
 
     for(let dni of seleccionados) {
         let cliente = window.bdClientesGlobal.find(c => {
@@ -5694,13 +5662,11 @@ window.confirmarEnvioBandeja = async () => {
                 notas: esRetiro ? `[Generado Masivo] Motivo: ${nota}` : nota,
                 asignadoRetencion: asignado
             };
-            await addDoc(coleccionTrabajos, data);
+            const nuevo = await addDoc(coleccionTrabajos, data);
+            idsDerivados.push(nuevo.id);
         }
-
-        // Disparamos la notificación al celular
-        window.dispararAlertaCelular("¡NUEVO TRABAJO ASIGNADO!", `Revisa tu bandeja, tienes una nueva orden pendiente.`);
-
     }
+    window.tenPush?.derivacion(idsDerivados);
     mostrarToast(`✅ ${seleccionados.length} cliente(s) enviados.`);
     if(document.getElementById("chkAllBD")) document.getElementById("chkAllBD").checked = false; 
     document.querySelectorAll('.chk-bd-item').forEach(chk => chk.checked = false);
@@ -8306,6 +8272,7 @@ window.accionCtxTabla = async (accion, extraParam, elementoHTML) => {
         try {
             const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
             await updateDoc(doc(coleccionTrabajos, id), { tecnicos: seleccionados, estado: "pendiente" });
+            window.tenPush?.asignacion([{ trabajoId: id, antes: t?.tecnicos, ahora: seleccionados }]);
             mostrarToast(`✅ Trabajo asignado a: ${seleccionados.join(", ")}`);
             document.getElementById("contextMenuTabla").style.display = "none";
         } catch (e) { mostrarToast("❌ Error al asignar técnico"); }
@@ -10539,8 +10506,8 @@ window.enviarComentarioBitacora = async () => {
                     leidoPor: []
                 });
             }
-            // Disparar Alerta a Celulares del área mencionada (Opcional, pero potente)
-            window.dispararAlertaCelular("¡Te han mencionado!", `Tienes un nuevo mensaje en el ticket ${trabajoActual.ticket || 'N/A'}`);
+            // Aviso push solo a los roles etiquetados (el servidor lee el comentario)
+            window.tenPush?.mencion(idTrabajo, nuevoComentario.ts);
         }
 
         input.value = "";
