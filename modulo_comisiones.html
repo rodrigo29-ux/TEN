@@ -121,6 +121,15 @@
                             <input type="date" id="filtroHasta" class="form-control highlight-border-warning" onchange="window.limpiarMesYProcesar()">
                         </div>
 
+                        <div class="filtro-item" style="flex: 1; min-width: 140px;">
+                            <label><i class="fa-solid fa-map-location-dot"></i> ZONA</label>
+                            <select id="filtroZona" class="form-control" onchange="window.procesarComisiones()">
+                                <option value="norte">Cono Norte</option>
+                                <option value="lurin">Lurín</option>
+                                <option value="todos">Ambas zonas</option>
+                            </select>
+                        </div>
+
                         <div class="filtro-item" style="flex: 1; min-width: 150px;">
                             <label><i class="fa-solid fa-user-tie"></i> VENDEDOR</label>
                             <select id="filtroVendedor" class="form-control highlight-border-accent" onchange="window.procesarComisiones()">
@@ -224,6 +233,12 @@
     const coleccionClientes = collection(db, "artifacts", appId, "public", "data", pathClientes);
     const coleccionUsuarios = collection(db, "artifacts", appId, "public", "data", "usuarios_sistema");
 
+    // Los jefes globales ven ambas zonas; el resto solo la suya. Abre en la zona activa
+    const verTodasLasZonas = localStorage.getItem("ten_alcance_zona") === "todas";
+    const zonaDe = (t) => String(t.zona || "norte").toLowerCase() === "lurin" ? "lurin" : "norte";
+    document.getElementById("filtroZona").value = zonaSede.toLowerCase();
+    document.getElementById("filtroZona").disabled = !verTodasLasZonas;
+
     let trabajosComisiones = [];
     let dataParaExcel = []; 
     let chartComisiones = null;
@@ -249,8 +264,8 @@
             snapshot.forEach(docSnap => {
                 let t = docSnap.data();
                 
-                // FILTRO MÁGICO: Ignorar ventas de otras zonas
-                if ((t.zona || "Norte").toLowerCase() !== zonaActiva.toLowerCase()) return;
+                // FILTRO MÁGICO: Ignorar ventas de otras zonas (salvo jefes globales)
+                if (!verTodasLasZonas && zonaDe(t) !== zonaActiva.toLowerCase()) return;
                 
                 if(t.vendedor) t.vendedor = t.vendedor.toUpperCase().replace(/\.VENTAS/g, ""); 
                 
@@ -284,9 +299,11 @@
         let desdeFiltro = document.getElementById("filtroDesde").value;
         let hastaFiltro = document.getElementById("filtroHasta").value;
         let vendedorFiltro = document.getElementById("filtroVendedor").value;
+        let zonaFiltro = document.getElementById("filtroZona").value;
 
         let ventasFiltradas = trabajosComisiones.filter(t => {
             if (!t.fecha) return false;
+            if (zonaFiltro !== "todos" && zonaDe(t) !== zonaFiltro) return false;
             if (desdeFiltro || hastaFiltro) {
                 if (desdeFiltro && t.fecha < desdeFiltro) return false;
                 if (hastaFiltro && t.fecha > hastaFiltro) return false;
@@ -326,7 +343,7 @@
                 resumenVendedores[vendedor].pagadasCount += (estaPagado ? 1 : 0);
                 
                 resumenVendedores[vendedor].desglose.push({
-                    id: t.id, cliente: t.cliente, fecha: formatoFechaLocal(t.fecha),
+                    id: t.id, cliente: t.cliente, fecha: formatoFechaLocal(t.fecha), zona: zonaDe(t),
                     plan: t.detalle || "Plan de Fibra", precioBase: precioBase,
                     tipoVivienda: tipoVivienda, porcentaje: porcentajeAplicado,
                     montoGanado: montoGanado, pagado: estaPagado
@@ -378,6 +395,7 @@
                         <span style="color: var(--accent); font-weight: bold;">${d.plan} (Precio Total: S/ ${d.precioBase})</span>
                     </div>
                     <div style="flex: 1.5; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                        ${verTodasLasZonas ? `<span class="badge-macrozona zona-${d.zona}" style="margin-bottom: 0;">${d.zona === "lurin" ? "LURÍN" : "NORTE"}</span>` : ""}
                         <span class="tag-vivienda ${tagVivienda}"><i class="fa-solid ${iconoVivienda}"></i> ${d.tipoVivienda}</span>
                         <div style="display: inline-flex; align-items: center; background: var(--bg-app); border: 1px solid var(--accent); border-radius: 4px; padding: 2px 5px;" title="Editar porcentaje de comisión">
                             <i class="fa-solid fa-pen" style="font-size: 9px; color: var(--accent); margin-right: 4px;"></i>

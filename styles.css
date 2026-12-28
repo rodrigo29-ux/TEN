@@ -204,6 +204,31 @@ body { background: var(--bg-app); color: var(--text-main); height: 100vh; overfl
 .zone-selector-container i { color: var(--accent); }
 .zone-select { background: transparent; border: none; color: var(--text-main); font-weight: 700; outline: none; cursor: pointer; }
 
+/* --- Vendedores multizona: azul = Cono Norte, naranja = Lurín --- */
+.zona-norte { --zona: #0369a1; }
+.zona-lurin { --zona: #c2410c; }
+.zona-etiqueta { display: none; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.zone-selector-container.multizona { background: var(--zona); border-color: var(--zona); color: #fff; }
+.zone-selector-container.multizona i, .zone-selector-container.multizona .zone-select { color: #fff; }
+.zone-selector-container.multizona .zone-select option { background: var(--bg-panel); color: var(--text-main); }
+.zone-selector-container.multizona .zona-etiqueta { display: inline; }
+
+.badge-macrozona { display: inline-block; background: var(--zona); color: #fff; font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 4px; margin-bottom: 4px; }
+.desglose-zonas { display: flex; align-items: center; gap: 6px; }
+.desglose-zonas .badge-macrozona { margin-bottom: 0; }
+
+.zona-instalacion { border: 2px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 15px; }
+.zona-instalacion-titulo { display: block; font-size: 0.85rem; font-weight: 800; color: var(--text-main); margin-bottom: 8px; }
+.zona-instalacion small { color: var(--text-muted); margin-top: 8px; }
+.zona-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.zona-botones button { min-height: 48px; border: 2px solid var(--border); border-radius: 8px; background: var(--bg-app); color: var(--text-muted); font-size: 0.95rem; font-weight: 800; cursor: pointer; }
+.zona-botones button.activa { background: var(--zona); border-color: var(--zona); color: #fff; }
+.zona-botones button.activa::before { content: "✓ "; }
+.zona-dudosa { align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid var(--warning); border-radius: 8px; background: rgba(245, 158, 11, 0.12); color: var(--text-main); font-size: 0.85rem; font-weight: 600; }
+.zona-dudosa button { padding: 8px 12px; border: none; border-radius: 6px; background: var(--warning); color: #000; font-weight: 800; cursor: pointer; }
+.chk-multizona { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 0.8rem; font-weight: 700; color: var(--text-main); cursor: pointer; }
+.chk-multizona input { width: 16px; height: 16px; }
+
 .topbar-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-app); color: var(--text-muted); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
 .topbar-btn:hover { border-color: var(--accent); color: var(--accent); }
 .btn-logout:hover { border-color: var(--danger); color: var(--danger); }

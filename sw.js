@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v8"; // v8: barra superior móvil
+const CACHE_NAME = "ten-app-v9"; // v9: vendedores multizona
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",

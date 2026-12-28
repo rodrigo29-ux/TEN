@@ -148,6 +148,8 @@ window.tenPush = {
         if (lista.length) notificar("asignacion", { items: lista });
     },
     derivacion(ids) { if (ids.length) notificar("derivacion", { ids }); },
+    // Avisa al vendedor que su venta fue aprobada o rechazada
+    resolucion(id) { notificar("resolucion", { trabajoId: id }); },
     mencion(trabajoId, ts) { notificar("mencion", { trabajoId, ts }); },
     async cerrarSesion() {
         if (!soportado) return;

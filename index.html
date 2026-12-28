@@ -468,6 +468,7 @@
                     </button>
                     <div class="zone-selector-container admin-only" id="contenedorSelectorZona">
                         <i class="fa-solid fa-location-dot"></i>
+                        <span class="zona-etiqueta">Trabajando en</span>
                         <select id="selectorZona" class="zone-select" onchange="cambiarZona(this.value)">
                             <option value="Norte">CONO NORTE</option>
                             <option value="Lurin">LURÍN</option>
@@ -537,6 +538,7 @@
                     <div class="stat-card" id="cardKpis">
                         <div class="card-header">
                             <h3><i class="fa-solid fa-chart-pie text-orange"></i> TOTALES</h3>
+                            <div id="desgloseZonas" class="desglose-zonas" style="display: none;"></div>
                         </div>
                         <div class="kpi-grid">
                             <div class="kpi-box box-total">
@@ -1100,7 +1102,7 @@
 
         <div class="form-group mt-3">
             <label>Rol / Permisos:</label>
-            <select id="selNuevoRolUsuario" class="form-control">
+            <select id="selNuevoRolUsuario" class="form-control" onchange="window.mostrarOpcionMultizona()">
                 <option value="tecnico_norte">👷 Técnico Norte</option>
                 <option value="tecnico_lurin">👷 Técnico Lurín</option>
                 <option value="noc">🛠️ Soporte NOC</option>
@@ -1111,6 +1113,10 @@
                 <option value="admin_lurin">👑 Administrador Lurín</option>
                 <option value="admin">👑 Administrador Global</option>
             </select>
+        </div>
+
+        <div class="form-group mt-3" id="grupoNuevoMultizona" style="display: none;">
+            <label class="chk-multizona"><input type="checkbox" id="chkNuevoMultizona"> 🌎 Multizona: también vende en la otra zona</label>
         </div>
 
         <div class="modal-buttons mt-4">
@@ -1150,6 +1156,20 @@
             <button type="button" class="tab-btn" id="tabBaja" onclick="seleccionarTipoTarea('baja')"><i class="fa-solid fa-ban"></i> BAJA (Retiro)</button>
             <button type="button" class="tab-btn" id="tabOtros" onclick="seleccionarTipoTarea('otros')" style="color: var(--warning); border-color: var(--border);"><i class="fa-solid fa-gear"></i> OTROS TRABAJOS</button>
             <button type="button" class="tab-btn" id="tabVentaEquipos" onclick="seleccionarTipoTarea('venta_equipos')" style="color: var(--success); border-color: var(--border); display: none;"><i class="fa-solid fa-cart-shopping"></i> VENTA DE EQUIPO</button>
+        </div>
+
+        <!-- ZONA DE INSTALACIÓN (solo asesores multizona) -->
+        <div id="zonaInstalacion" class="zona-instalacion" style="display: none;">
+            <span class="zona-instalacion-titulo"><i class="fa-solid fa-location-dot"></i> Zona de instalación</span>
+            <div class="zona-botones">
+                <button type="button" class="zona-norte" data-zona="Norte" onclick="window.elegirZonaInstalacion('Norte')">CONO NORTE</button>
+                <button type="button" class="zona-lurin" data-zona="Lurin" onclick="window.elegirZonaInstalacion('Lurin')">LURÍN</button>
+            </div>
+            <div id="avisoZonaDudosa" class="zona-dudosa" role="alert" style="display: none;">
+                <span>⚠️ <span id="txtZonaDudosa"></span></span>
+                <button type="button" id="btnCorregirZona"></button>
+            </div>
+            <small id="avisoZonaBD" style="display: none;"></small>
         </div>
 
         <div class="search-box" id="cajaBuscador" style="display: none;">
@@ -1197,7 +1217,7 @@
                 </div>
                 <div class="form-group" style="flex: 1;" id="grupoSedeVenta">
                     <label style="color: var(--warning);">Sede (Zona):</label>
-                    <select id="formSedeVenta" class="form-control highlight-border-warning">
+                    <select id="formSedeVenta" class="form-control highlight-border-warning" onchange="window.actualizarListaZonas()">
                         <option value="Norte">Los Olivos</option>
                         <option value="Lurin">Lurín</option>
                     </select>
@@ -3083,8 +3103,8 @@
     };
 </script>
 
-<script type="module" src="app.js?v=1001"></script>
-<script type="module" src="push.js?v=2"></script>
+<script type="module" src="app.js?v=1002"></script>
+<script type="module" src="push.js?v=3"></script>
 
 <!-- REGISTRO DEL SERVICE WORKER (Para instalar la PWA) -->
 <script>

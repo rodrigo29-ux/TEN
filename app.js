@@ -88,6 +88,7 @@ let unsubscribeCobranzas = null;
 
 let nombreTecnicoLogueado = "";
 let zonaActual = "Norte";
+let esMultizona = false; // Asesor con permiso para vender en Norte y Lurín
 
 const tecnicosNorte = ["MPACOTAIPE", "CALARCON", "JPATRICIO", "JCORDOVA", "RRONDON", "RLEON", "JLOLI", "JFERNANDEZ"];
 const tecnicosLurin = ["BILLS", "CIELO"];
@@ -360,6 +361,8 @@ window.cerrarSesion = async () => {
     localStorage.removeItem('ten_rol'); 
     localStorage.removeItem('ten_email'); 
     localStorage.removeItem('ten_nombre_tecnico'); 
+    localStorage.removeItem('ten_alcance_zona');
+    sessionStorage.removeItem('ten_zona_elegida');
     signOut(auth); 
 };
 
@@ -381,7 +384,29 @@ window.togglePasswordVisibility = () => {
     }
 };
 
+// ============================================================ //
+// 🌎 VENDEDORES MULTIZONA (CONO NORTE + LURÍN)                 //
+// ============================================================ //
+const esRolAsesor = (rol) => ["vendedor", "vendedor_norte", "vendedor_lurin"].includes(rol);
+const claveZona = (z) => String(z || "").toLowerCase() === "lurin" ? "Lurin" : "Norte";
+const nombreZona = (z) => claveZona(z) === "Lurin" ? "Lurín" : "Cono Norte";
+
+// Solo el multizona mezcla ventas de dos zonas, así que solo él necesita la etiqueta
+const badgeMacroZona = (t) => esMultizona
+    ? `<span class="badge-macrozona zona-${claveZona(t.zona).toLowerCase()}"><i class="fa-solid fa-location-dot"></i> ${nombreZona(t.zona).toUpperCase()}</span>`
+    : "";
+
+// La zona elegida vive solo en esta sesión: al volver a entrar, empieza en su zona principal
+function leerZonaElegida(email) {
+    const [dueno, zona] = String(sessionStorage.getItem("ten_zona_elegida") || "").split("|");
+    return dueno === email && (zona === "norte" || zona === "lurin") ? zona : null;
+}
+
 window.cambiarZona = (z) => {
+    if (isVendedor && !isCarlos) {
+        if (!esMultizona) return;
+        sessionStorage.setItem("ten_zona_elegida", `${localStorage.getItem("ten_email")}|${z.toLowerCase()}`);
+    }
     localStorage.setItem("ten_zona_activa", z.toLowerCase());
     window.location.reload();
 };
@@ -448,8 +473,16 @@ onAuthStateChanged(auth, async (user) => {
         let rolUsuarioStr = (datosUsuario && datosUsuario.rol) ? datosUsuario.rol : "vendedor_norte";
         let zonaObligatoria = "norte";
 
+        esMultizona = !!datosUsuario && datosUsuario.multizona === true && esRolAsesor(datosUsuario.rol);
+
+        // Los módulos (Estadísticas, Comisiones) solo cargan ambas zonas para los jefes globales
+        const esJefeGlobal = !isAdminLurin && (isAdmin || isWilton || isCarlos || isCobranzas);
+        localStorage.setItem("ten_alcance_zona", esJefeGlobal ? "todas" : "una");
+
         // Detectar a qué universo pertenece
-        if (rolUsuarioStr === "admin_lurin" || rolUsuarioStr === "tecnico_lurin" || rolUsuarioStr === "vendedor_lurin" || isAdminLurin) {
+        if (esMultizona) {
+            zonaObligatoria = leerZonaElegida(email) || (rolUsuarioStr === "vendedor_lurin" ? "lurin" : "norte");
+        } else if (rolUsuarioStr === "admin_lurin" || rolUsuarioStr === "tecnico_lurin" || rolUsuarioStr === "vendedor_lurin" || isAdminLurin) {
             zonaObligatoria = "lurin"; // Encerrados obligatoriamente en Lurín
         } else if (isAdmin || isWilton || isCarlos || isCobranzas) {
             // Los jefes globales pueden viajar, mantienen el universo en el que estaban
@@ -622,7 +655,9 @@ onAuthStateChanged(auth, async (user) => {
             
             encenderMenu(["PRINCIPAL", "NUEVO TRABAJO"]);
             
-            document.getElementById("contenedorSelectorZona").style.display = "none";
+            const cajaZona = document.getElementById("contenedorSelectorZona");
+            cajaZona.style.display = esMultizona ? "flex" : "none";
+            if (esMultizona) cajaZona.classList.add("multizona", `zona-${zonaObligatoria}`);
             document.getElementById("panelGraficosAdmin").classList.add("show-admin-grid");
             configurarGraficosBase("MIS VENTAS", "Total Registradas", "Instaladas", "Por Instalar");
             zonaActual = (zonaObligatoria === "lurin") ? "Lurin" : "Norte";
@@ -1288,7 +1323,9 @@ function cargarTrabajosEnVivo() {
     }
 
     let zonaActiva = localStorage.getItem("ten_zona_activa") || "norte";
-    let filtroZonas = zonaActiva.toLowerCase() === "lurin" ? ["Lurin", "lurin", "LURIN"] : ["Norte", "norte", "NORTE", "Los Olivos", ""];
+    const valoresLurin = ["Lurin", "lurin", "LURIN"];
+    const valoresNorte = ["Norte", "norte", "NORTE", "Los Olivos", ""];
+    let filtroZonas = esMultizona ? [...valoresNorte, ...valoresLurin] : (zonaActiva.toLowerCase() === "lurin" ? valoresLurin : valoresNorte);
     
     const consultaOptimizada = query(coleccionTrabajos, where("zona", "in", filtroZonas));
 
@@ -1499,6 +1536,7 @@ window.buscarCliente = async () => {
                 msg.innerText = "✅ Cliente encontrado con éxito";
                 msg.style.color = "var(--success)";
             }
+            window.revisarZonaVenta();
         } else {
             msg.innerText = "❌ No encontrado. Revisa el Excel."; 
             msg.style.color = "var(--danger)";
@@ -1625,12 +1663,85 @@ window.cambiarProblemaAveria = () => {
 };
 
 // ============================================================ //
+// 🌎 ZONA DE INSTALACIÓN EN EL FORMULARIO DE VENTA             //
+// ============================================================ //
+// "formSedeVenta" es la única fuente de la zona; los botones solo la cambian.
+window.elegirZonaInstalacion = (z) => {
+    if (!esMultizona) return;
+    document.getElementById("formSedeVenta").value = claveZona(z);
+    window.actualizarListaZonas();
+    window.pintarZonaInstalacion();
+};
+
+window.pintarZonaInstalacion = () => {
+    const bloque = document.getElementById("zonaInstalacion");
+    if (!bloque) return;
+    const visible = esMultizona && !document.getElementById("formTrabajoId").value;
+    bloque.style.display = visible ? "block" : "none";
+
+    const btnGuardar = document.querySelector("#modalAgregar .btn-guardar");
+    if (!visible) {
+        if (btnGuardar) btnGuardar.innerText = "Guardar Tarea";
+        return;
+    }
+
+    const elegida = document.getElementById("formSedeVenta").value;
+    bloque.querySelectorAll("button[data-zona]").forEach((b) => {
+        const activa = b.dataset.zona === elegida;
+        b.classList.toggle("activa", activa);
+        b.setAttribute("aria-pressed", activa);
+    });
+    if (btnGuardar) btnGuardar.innerText = `Guardar en ${nombreZona(elegida).toUpperCase()}`;
+
+    const avisoBD = document.getElementById("avisoZonaBD");
+    avisoBD.style.display = elegida === zonaActual ? "none" : "block";
+    avisoBD.innerText = `ℹ️ El buscador por DNI usa la base de ${nombreZona(zonaActual)}. Si el cliente es de ${nombreZona(elegida)}, llena sus datos a mano.`;
+    window.revisarZonaVenta();
+};
+
+// Deduce la zona por el link de Maps o por el distrito escrito. null = no hay pista clara
+function detectarZonaVenta() {
+    const valor = (id) => document.getElementById(id)?.value || "";
+
+    const coords = valor("formMapa").match(/(-1[12]\.\d+)(?:,|%2C|!4d|\s|\+)+(-7[67]\.\d+)/i);
+    if (coords) {
+        const lat = parseFloat(coords[1]);
+        if (lat <= -12.15) return "Lurin";
+        if (lat >= -12.05) return "Norte";
+    }
+
+    const texto = `${valor("formDireccion")} ${valor("formReferencia")}`.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const norte = /\b(COMAS|LOS OLIVOS|PUENTE PIEDRA|SAN MARTIN DE PORRES|CARABAYLLO)\b/.test(texto);
+    const lurin = /\b(LURIN|PACHACAMAC|VILLA EL SALVADOR|PUNTA HERMOSA)\b/.test(texto);
+    return norte === lurin ? null : (norte ? "Norte" : "Lurin");
+}
+
+window.revisarZonaVenta = () => {
+    const aviso = document.getElementById("avisoZonaDudosa");
+    if (!aviso || !esMultizona) return;
+    const sugerida = detectarZonaVenta();
+    const elegida = document.getElementById("formSedeVenta").value;
+    const dudosa = sugerida && sugerida !== elegida;
+    aviso.style.display = dudosa ? "flex" : "none";
+    if (!dudosa) return;
+    document.getElementById("txtZonaDudosa").innerText = `La dirección parece de ${nombreZona(sugerida)}, pero elegiste ${nombreZona(elegida)}.`;
+    const btn = document.getElementById("btnCorregirZona");
+    btn.innerText = `Cambiar a ${nombreZona(sugerida)}`;
+    btn.onclick = () => window.elegirZonaInstalacion(sugerida);
+};
+
+document.addEventListener("input", (e) => {
+    if (["formDireccion", "formReferencia", "formMapa"].includes(e.target.id)) window.revisarZonaVenta();
+});
+
+// ============================================================ //
 // LÓGICA DE ZONAS Y CONDOMINIOS (LISTAS DINÁMICAS)             //
 // ============================================================ //
 window.actualizarListaZonas = () => {
     let tipo = document.getElementById("formTipoVivienda").value;
     let selectZona = document.getElementById("formSubZona");
     if (!selectZona) return;
+    const subZonaPrevia = selectZona.value;
 
     // Listas NORTE
     let casasNorte = ["ACOBAMBA", "ANIMAS", "ASOC CHILLON", "AV CHILLON", "CHACRACERRO", "CHIPIGUO", "COMANDANTE", "COMAS", "ENSENADA", "FLORESTA DE PRO", "HARAS", "HUERTOS-PRO", "LA CAPITANA", "LA HACIENDA", "LA MARINA ENSENADA", "LADERAS", "LOMITAS", "LOS OLIVOS", "NUEVO AMANECER", "PRO", "PRO LIMA", "PUENTE PIEDRA", "RELLENO", "SAN DIEGO", "SAN MARTIN DE PORRES", "TRAPICHE", "TRES RUEDAS", "TUNGASUCA", "SIN COBERTURA", "OTRO"];
@@ -1640,7 +1751,8 @@ window.actualizarListaZonas = () => {
     let casasLurin = ["A.H EL BOSQUE", "A.H LAS LADERAS DE PACHACAMAC", "A.H VILLA ALEJANDRO", "AGRUPACION AGROPECUARIA JOSE GALVEZ", "ASC. VILLA DE GUERRA", "CASA CLUB LAS PALMAS", "CITV VILLA SUR PACHACAMAC", "JOSE GALVEZ", "LADERAS DE PACHACAMAC", "LADERAS DE PACHACAMAC 4TA ETAPA", "LADERAS DE PACHACAMAC SECTOR C", "LAS PALMAS", "RESIDENCIAL SANTISIMO SALVADOR DE LAS PALMAS", "RESIDENCIAL ZARUMILLA", "SAENZ PEÑA", "URBANIZACION PACHACAMAC", "VILLA LAS PALMAS", "VILLA VERDE DE PACHACAMAC", "SIN COBERTURA", "OTRO"];
     let condominiosLurin = ["CONDOMINIO LAS PALMAS", "SIN COBERTURA", "OTRO"];
 
-    let esLurin = (zonaActual === "Lurin" || zonaActual === "lurin");
+    // Manda la zona elegida en el formulario, no la zona activa de la interfaz
+    let esLurin = claveZona(document.getElementById("formSedeVenta")?.value || zonaActual) === "Lurin";
     let lista = [];
 
     if (esLurin) {
@@ -1652,6 +1764,7 @@ window.actualizarListaZonas = () => {
     let html = "";
     lista.forEach(z => { html += `<option value="${z}">${z}</option>`; });
     selectZona.innerHTML = html;
+    if (lista.includes(subZonaPrevia)) selectZona.value = subZonaPrevia;
 };
 
 window.actualizarListaZonasOtros = () => {
@@ -1725,6 +1838,7 @@ window.abrirModal = () => {
         // INYECCIÓN PARA COMISIONES
         if(document.getElementById("formTipoVivienda")) {
             document.getElementById("formTipoVivienda").value = "Casa Propia";
+            if (document.getElementById("formSubZona")) document.getElementById("formSubZona").innerHTML = "";
             window.actualizarListaZonas();
         if(document.getElementById("formTipoViviendaOtros")) {
             document.getElementById("formTipoViviendaOtros").value = "Casa Propia";
@@ -1867,6 +1981,8 @@ window.abrirModal = () => {
         if(document.getElementById("formServicioMensualTotal")) document.getElementById("formServicioMensualTotal").innerText = "+ S/ 0.00";
         if (document.getElementById("formVendedorAlta")) document.getElementById("formVendedorAlta").value = "";
 
+        window.pintarZonaInstalacion();
+
         let modal = document.getElementById("modalAgregar");
         if (modal) modal.style.display = "flex";
     } catch (error) { console.error("❌ Error al abrir modal:", error); }
@@ -1893,6 +2009,7 @@ window.editarTrabajo = (id) => {
 
     document.getElementById("formTrabajoId").value = t.id;
     document.getElementById("formEstadoActual").value = t.estado || "";
+    window.pintarZonaInstalacion(); // Al editar, la zona de la venta no se cambia
     // Mostrar la bitácora e inyectarle los comentarios existentes
     if(document.getElementById("seccionBitacora")) {
         document.getElementById("seccionBitacora").style.display = "block";
@@ -2329,6 +2446,17 @@ window.guardarTrabajo = async () => {
     }
     // 👆🔥 FIN DEL ESCUDO 🔥👆
 
+    // 🌎 MULTIZONA: confirmar si la dirección no coincide con la zona elegida
+    if (esMultizona && !document.getElementById("formTrabajoId").value) {
+        const elegida = document.getElementById("formSedeVenta").value;
+        const sugerida = detectarZonaVenta();
+        if (sugerida && sugerida !== elegida && !confirm(`⚠️ La dirección parece de ${nombreZona(sugerida)}, pero la venta se guardará en ${nombreZona(elegida)}.\n\n¿Guardar en ${nombreZona(elegida)} de todas formas?`)) {
+            if (btnGuardar) btnGuardar.disabled = false;
+            window.pintarZonaInstalacion();
+            return;
+        }
+    }
+
     let urlsFachada = [];
     let flagExistente = document.getElementById("formFotoFachadaExistente") ? document.getElementById("formFotoFachadaExistente").value : "";
     const fileInputFachada = document.getElementById("formFotosFachada");
@@ -2364,7 +2492,12 @@ window.guardarTrabajo = async () => {
     let rolActualSistema = localStorage.getItem('ten_rol');
     let esPersonalOficina = (isAdmin || isAdminLurin || isWilton || isCarlos || isCobranzas || rolActualSistema === 'ventas' || rolActualSistema === 'admin');
 
-    if (esPersonalOficina) {
+    if (isVendedor && !isCarlos) {
+        // REGLA ASESOR: solo el multizona elige la zona, y solo al crear. Al editar se respeta la original
+        const original = dbTrabajos.find((x) => x.id === document.getElementById("formTrabajoId").value);
+        if (original) zonaAGuardar = original.zona || "Norte";
+        else zonaAGuardar = esMultizona ? document.getElementById("formSedeVenta").value : zonaActual;
+    } else if (esPersonalOficina) {
         // REGLA A: Si es de oficina, MANDA EL BOTÓN DESPLEGABLE SUPERIOR (Selector Maestro)
         let selectorMaestro = document.getElementById("selectorZona");
         
@@ -2776,8 +2909,8 @@ window.guardarTrabajo = async () => {
             else if (tipo === "venta_equipos") prefijo = "VTEQ"; 
             else if (tipo === "retencion") prefijo = "RET";
 
-            // MAGIA DE ZONAS: Contadores totalmente independientes
-            let zonaTicket = localStorage.getItem("ten_zona_activa") || "norte";
+            // MAGIA DE ZONAS: Contadores totalmente independientes (según la zona del ticket, no la de la interfaz)
+            let zonaTicket = data.zona.toLowerCase();
             let nombreDocContador = zonaTicket === "lurin" ? "contadores_tickets_lurin" : "contadores_tickets";
             
             const counterRef = doc(db, "artifacts", appId, "public", "data", "sistema", nombreDocContador);
@@ -2803,7 +2936,7 @@ window.guardarTrabajo = async () => {
             });
             window.tenPush?.asignacion([{ trabajoId: nuevoDocRef.id, ahora: data.tecnicos }]);
             
-            mostrarToast(`✅ ¡Éxito! Guardado con Ticket: ${data.ticket}`); if (window.lanzarConfeti) window.lanzarConfeti();
+            mostrarToast(`✅ ¡Éxito! Guardado${esMultizona ? ` en ${nombreZona(data.zona)}` : ""} con Ticket: ${data.ticket}`); if (window.lanzarConfeti) window.lanzarConfeti();
         }
     } catch (e) {
         mostrarToast("❌ Error interno al guardar"); console.error(e);
@@ -2991,6 +3124,7 @@ window.confirmarAprobacionVenta = async () => {
     if (!ventaAValidarId) return;
     try {
         await updateDoc(doc(coleccionTrabajos, ventaAValidarId), { estado: "aprobada_wilton" });
+        window.tenPush?.resolucion(ventaAValidarId);
         mostrarToast("✅ Cobertura Aprobada."); window.cerrarModalCobertura();
     } catch (e) { mostrarToast("Error al aprobar"); }
 };
@@ -3001,6 +3135,7 @@ window.confirmarRechazoVenta = async () => {
     if (!motivo) { mostrarToast("❌ Ingresa el motivo."); return; }
     try {
         await updateDoc(doc(coleccionTrabajos, ventaAValidarId), { estado: "rechazada", notas: `[RECHAZADA] Motivo: ${motivo}` });
+        window.tenPush?.resolucion(ventaAValidarId);
         mostrarToast("🚫 Venta Rechazada."); window.cerrarModalCobertura();
     } catch (e) { mostrarToast("Error al rechazar"); }
 };
@@ -3020,7 +3155,7 @@ window.cancelarRechazo = () => {
 };
 
 window.aprobarDirecto = async (id) => {
-    try { await updateDoc(doc(coleccionTrabajos, id), { estado: "aprobada_wilton" }); mostrarToast("✅ Venta Aprobada."); } 
+    try { await updateDoc(doc(coleccionTrabajos, id), { estado: "aprobada_wilton" }); window.tenPush?.resolucion(id); mostrarToast("✅ Venta Aprobada."); } 
     catch (e) { mostrarToast("Error"); }
 };
 
@@ -3037,6 +3172,7 @@ window.confirmarRechazoRapido = async () => {
     if (!motivo) { mostrarToast("❌ Motivo obligatorio."); return; }
     try {
         await updateDoc(doc(coleccionTrabajos, idVentaARechazarRapido), { estado: "rechazada", notas: `[RECHAZADA] Motivo: ${motivo}` });
+        window.tenPush?.resolucion(idVentaARechazarRapido);
         mostrarToast("🚫 Venta Rechazada."); window.cerrarModalRechazoRapido();
     } catch (e) { mostrarToast("Error"); }
 };
@@ -3224,6 +3360,13 @@ window.renderizarTabla = () => {
     if (isCarlos) { let lbl = document.getElementById("lblContadorCoord"); if (lbl) lbl.innerText = pGrafico.length; }
     actualizarGraficosGerenciales(pGrafico);
 
+    const desglose = document.getElementById("desgloseZonas");
+    if (desglose) {
+        const enLurin = pGrafico.filter((t) => claveZona(t.zona) === "Lurin").length;
+        desglose.style.display = esMultizona ? "flex" : "none";
+        desglose.innerHTML = `<span class="badge-macrozona zona-norte">Norte ${pGrafico.length - enLurin}</span><span>·</span><span class="badge-macrozona zona-lurin">Lurín ${enLurin}</span>`;
+    }
+
     tbody.innerHTML = "";
     if (window.datosTablaFiltrados.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-8"><i class="fa-solid fa-mug-hot text-2xl mb-2 block"></i><br>No hay tareas para mostrar en esta vista.</td></tr>`;
@@ -3366,7 +3509,7 @@ window.renderizarTabla = () => {
             if (t.mapa) txtCop += `\n*UBICACIÓN MAPA:* ${t.mapa}`;
             if (t.linkCaja) txtCop += `\n*UBICACIÓN CAJA:* ${t.linkCaja}`;
 
-            let dirH = `${ticketHtml}<span class="badge-tipo ${colorBadge}">${nombreTipo} - ${t.detalle}</span><span class="cliente-info"><span class="lbl-info">DIR:</span> <b class="smart-copy" title="Clic para copiar" style="cursor:pointer; transition:0.2s;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color=''">${dirMostrar}</b></span>${refHtml}${zonaBadgeHtml}${fotosFachadaHtml}<span class="cliente-info"><span class="lbl-info">FECHA:</span> ${formatoFecha(t.fecha)} | ${window.formato12h(t.horaInicio)} a ${window.formato12h(t.horaFin)}</span><span class="cliente-info"><span class="lbl-info">TEC:</span> <b>${asig.join(", ")}</b></span>${extrasHtml}${t.notas ? `<span class="cliente-info lbl-nota-focus" style="${notaEstilo} cursor:pointer; transition: 0.2s;" onmouseover="this.style.filter='brightness(1.5)'" onmouseout="this.style.filter='none'" title="🎬 Doble clic para Modo Focus"><span class="lbl-info">NOTA VENTA/NOC:</span> ${t.notas}</span>` : ""}${evidenciasHtml}${slaHtml}`;
+            let dirH = `${badgeMacroZona(t)}${ticketHtml}<span class="badge-tipo ${colorBadge}">${nombreTipo} - ${t.detalle}</span><span class="cliente-info"><span class="lbl-info">DIR:</span> <b class="smart-copy" title="Clic para copiar" style="cursor:pointer; transition:0.2s;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color=''">${dirMostrar}</b></span>${refHtml}${zonaBadgeHtml}${fotosFachadaHtml}<span class="cliente-info"><span class="lbl-info">FECHA:</span> ${formatoFecha(t.fecha)} | ${window.formato12h(t.horaInicio)} a ${window.formato12h(t.horaFin)}</span><span class="cliente-info"><span class="lbl-info">TEC:</span> <b>${asig.join(", ")}</b></span>${extrasHtml}${t.notas ? `<span class="cliente-info lbl-nota-focus" style="${notaEstilo} cursor:pointer; transition: 0.2s;" onmouseover="this.style.filter='brightness(1.5)'" onmouseout="this.style.filter='none'" title="🎬 Doble clic para Modo Focus"><span class="lbl-info">NOTA VENTA/NOC:</span> ${t.notas}</span>` : ""}${evidenciasHtml}${slaHtml}`;
             let botonesHtml = "";
             if ((isCarlos || isAdmin || isAdminLurin) && estActual === "por_aprobar_carlos") botonesHtml += `<div class="btn-grid-row"><button class="btn-action-ui btn-ui-estado" onclick="aprobarDirecto('${t.id}')"><i class="fa-solid fa-thumbs-up"></i> Aprobar</button><button class="btn-action-ui btn-ui-eliminar" onclick="rechazarDirecto('${t.id}')"><i class="fa-solid fa-xmark"></i> Rechazar</button></div>`;
             if ((isWilton || isAdmin || isAdminLurin) && estActual === "aprobada_wilton") botonesHtml += `<div class="btn-grid-row"><button class="btn-action-ui btn-ui-estado" onclick="editarTrabajo('${t.id}')"><i class="fa-solid fa-calendar"></i> Programar</button></div>`;
@@ -6484,6 +6627,9 @@ window.cargarUsuariosConfig = () => {
                             <option value="admin_lurin" ${u.rol === 'admin_lurin' ? 'selected' : ''}>👑 Admin Lurín</option>
                             <option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>👑 Admin Global</option>
                         </select>
+                        ${esRolAsesor(u.rol) ? `<label class="chk-multizona" title="Puede registrar ventas en Cono Norte y Lurín">
+                            <input type="checkbox" ${u.multizona === true ? 'checked' : ''} ${isBloqueado ? 'disabled' : ''} onchange="window.cambiarMultizona('${id}', this.checked)"> 🌎 Multizona
+                        </label>` : ''}
                     </td>
                     <td style="text-align: center;">${badgeEstado}</td>
                     <td style="text-align: center; display: flex; gap: 5px; justify-content: center;">
@@ -6523,8 +6669,27 @@ let emailUsuarioAccion = null;
 window.crearUsuarioSistema = () => {
     document.getElementById("txtNuevoEmailUsuario").value = "";
     document.getElementById("selNuevoRolUsuario").value = "tecnico_norte"; // Limpia el menú
+    document.getElementById("chkNuevoMultizona").checked = false;
+    window.mostrarOpcionMultizona();
     document.getElementById("modalNuevoUsuario").style.display = "flex";
     document.getElementById("txtNuevoEmailUsuario").focus();
+};
+
+// La casilla Multizona solo aplica a los asesores
+window.mostrarOpcionMultizona = () => {
+    const aplica = esRolAsesor(document.getElementById("selNuevoRolUsuario").value);
+    document.getElementById("grupoNuevoMultizona").style.display = aplica ? "block" : "none";
+};
+
+window.cambiarMultizona = async (id, activar) => {
+    try {
+        await updateDoc(doc(coleccionUsuarios, id), { multizona: activar });
+        mostrarToast(activar ? "🌎 Multizona activado. Se aplicará cuando el asesor recargue o vuelva a entrar." : "🔒 Multizona desactivado. Se aplicará cuando el asesor recargue o vuelva a entrar.");
+    } catch (e) {
+        console.error(e);
+        mostrarToast("❌ Error al cambiar Multizona.");
+        window.cargarUsuariosConfig(); // Devuelve la casilla a su valor real
+    }
 };
 
 window.confirmarCreacionUsuario = async () => {
@@ -6546,6 +6711,7 @@ window.confirmarCreacionUsuario = async () => {
             nombre: nombrePersonal.toUpperCase(), // GUARDAMOS EL NOMBRE REAL
             email: emailNuevo,
             rol: rolSeleccionado, 
+            multizona: esRolAsesor(rolSeleccionado) && document.getElementById("chkNuevoMultizona").checked,
             bloqueado: false,
             fechaCreacion: new Date().toISOString().split('T')[0]
         });
@@ -6561,7 +6727,8 @@ window.cambiarRolUsuario = async (id, nuevoRol) => {
         const { doc, updateDoc } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
         // Forzamos la ruta completa a la base de datos para garantizar que se guarde sin errores
         const refDoc = doc(db, "artifacts", appId, "public", "data", "usuarios_sistema", id);
-        await updateDoc(refDoc, { rol: nuevoRol });
+        // Al dejar de ser asesor pierde el permiso multizona
+        await updateDoc(refDoc, esRolAsesor(nuevoRol) ? { rol: nuevoRol } : { rol: nuevoRol, multizona: false });
         mostrarToast("✅ Rol actualizado en la base de datos.");
     } catch(e) { 
         console.error(e);
@@ -10291,6 +10458,7 @@ window.dibujarKanban = () => {
                 </div>
                 
                 <div>
+                    ${badgeMacroZona(t)}
                     <strong style="font-size: 13px; color: var(--text-main); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${iconTipo} ${t.cliente}</strong>
                     <span style="font-size: 11px; color: var(--text-muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;"><i class="fa-solid fa-location-dot"></i> ${t.dir}</span>
                 </div>

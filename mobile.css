@@ -217,6 +217,11 @@
     .fc .fc-toolbar { flex-wrap: wrap; gap: 8px; }
 }
 
+/* En pantallas chicas el selector multizona se distingue solo por su color */
+@media (max-width: 900px) {
+    .zone-selector-container.multizona .zona-etiqueta { display: none; }
+}
+
 /* ---------- Barra superior en celulares ----------
    El selector de zona muestra su texto completo; los botones se compactan. */
 @media (max-width: 600px) {

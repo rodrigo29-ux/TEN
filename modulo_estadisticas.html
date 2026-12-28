@@ -622,6 +622,14 @@ const appId = typeof __app_id !== "undefined" ? __app_id : "ten-noc-app";
 const coleccionTrabajos = collection(db, "artifacts", appId, "public", "data", "trabajos_v4");
 const coleccionUsuarios = collection(db, "artifacts", appId, "public", "data", "usuarios_sistema");
 
+// Los jefes globales ven ambas zonas; el resto solo la suya
+const verTodasLasZonas = localStorage.getItem("ten_alcance_zona") === "todas";
+const zonaDe = (t) => String(t.zona || "norte").toLowerCase() === "lurin" ? "lurin" : "norte";
+const enZonaFiltrada = (t) => {
+    const z = document.getElementById("filtroZona").value.toLowerCase();
+    return z === "todos" || zonaDe(t) === z;
+};
+
 let dbAltas = [];
 let dbTodasLasAltas = []; // 🆕 Para el embudo
 let dataFiltradaActual = [];
@@ -690,6 +698,11 @@ onAuthStateChanged(auth, async (user) => {
 // DESCARGA DE DATOS
 // ==========================================
 function cargarDatosAltas() {
+    // Abre en la zona activa; "Todas las Zonas" suma ambas
+    const selZona = document.getElementById("filtroZona");
+    selZona.value = (localStorage.getItem("ten_zona_activa") || "norte").toLowerCase();
+    selZona.disabled = !verTodasLasZonas;
+
     const q = query(coleccionTrabajos, where("tipoTarea", "==", "alta"), where("estado", "==", "atendido"));
     onSnapshot(q, (snapshot) => {
         dbAltas = [];
@@ -698,7 +711,7 @@ function cargarDatosAltas() {
         snapshot.forEach((doc) => { 
             let t = doc.data();
             // 🔥 FILTRO MÁGICO ZONA
-            if ((t.zona || "norte").toLowerCase() === zonaActiva.toLowerCase()) {
+            if (verTodasLasZonas || zonaDe(t) === zonaActiva.toLowerCase()) {
                 dbAltas.push(t); 
             }
         });
@@ -713,7 +726,7 @@ function cargarDatosAltas() {
         
         snapshot.forEach((doc) => { 
             let t = doc.data();
-            if ((t.zona || "norte").toLowerCase() === zonaActiva.toLowerCase()) {
+            if (verTodasLasZonas || zonaDe(t) === zonaActiva.toLowerCase()) {
                 dbTodasLasAltas.push(t); 
             }
         });
@@ -724,7 +737,6 @@ function cargarDatosAltas() {
 window.procesarEstadisticas = () => {
     const filtroMes = document.getElementById("filtroMes").value;
     const filtroAnio = document.getElementById("filtroAnio").value;
-    const filtroZona = document.getElementById("filtroZona").value.toLowerCase();
     const filtroSubZona = document.getElementById("filtroSubZona").value;
     const filtroPlan = document.getElementById("filtroPlan").value;
     const filtroVendedor = document.getElementById("filtroVendedor").value;
@@ -758,7 +770,7 @@ window.procesarEstadisticas = () => {
         
         let matchAnio = (a === filtroAnio);
         let matchMes = (filtroMes === "todos" || m === filtroMes);
-        let matchZona = (filtroZona === "todos" || String(t.zona || "norte").toLowerCase() === filtroZona);
+        let matchZona = enZonaFiltrada(t);
         let matchVendedor = (filtroVendedor === "todos" || (t.vendedor || "").toUpperCase() === filtroVendedor);
         
         let sz = (t.subZona || "OTRO").toUpperCase();
@@ -863,7 +875,7 @@ window.procesarEstadisticas = () => {
         let dataMesAnterior = dbAltas.filter(t => {
             if (!t.fecha) return false;
             let [a, m] = t.fecha.split("-");
-            return a === anioPrevStr && m === mesPrevStr && (filtroZona === "todos" || String(t.zona || "norte").toLowerCase() === filtroZona);
+            return a === anioPrevStr && m === mesPrevStr && enZonaFiltrada(t);
         }).length;
 
         if (dataMesAnterior > 0) {
@@ -897,7 +909,7 @@ window.procesarEstadisticas = () => {
         const mesStr2 = String(mesPrev2).padStart(2, "0");
 
         dbAltas.forEach(t => {
-            if (!t.fecha) return;
+            if (!t.fecha || !enZonaFiltrada(t)) return;
             const [a, m, d] = t.fecha.split("-");
             if (a === String(anioPrev2) && m === mesStr2) {
                 countDiasAnterior[d] = (countDiasAnterior[d] || 0) + 1;
@@ -1207,7 +1219,7 @@ function generarInsights(data, cDias, cVendedores, cPlanes, cSubZonas) {
         const anioPrev = mesNum === 1 ? parseInt(anio) - 1 : parseInt(anio);
         const mesStr = String(mesPrev).padStart(2, "0");
         const anterior = dbAltas.filter(t => {
-            if (!t.fecha) return false;
+            if (!t.fecha || !enZonaFiltrada(t)) return false;
             const [a, m] = t.fecha.split("-");
             return a === String(anioPrev) && m === mesStr;
         }).length;
@@ -1272,7 +1284,7 @@ function dibujarEmbudo(filtroMes, filtroAnio) {
     let embudo = { total: 0, aprobadas: 0, instaladas: 0, conCable: 0 };
 
     dbTodasLasAltas.forEach(t => {
-        if (!t.fecha) return;
+        if (!t.fecha || !enZonaFiltrada(t)) return;
         const [a, m] = t.fecha.split("-");
         if (a !== filtroAnio) return;
         if (filtroMes !== "todos" && m !== filtroMes) return;
@@ -1290,6 +1302,7 @@ function dibujarEmbudo(filtroMes, filtroAnio) {
     // 🆕 Cálculos para Números Gigantes
     let conCable = 0;
     dbTodasLasAltas.forEach(t => { 
+        if (!t.fecha || !enZonaFiltrada(t)) return;
         let [a, m] = t.fecha.split("-");
         if (a === filtroAnio && (filtroMes === "todos" || m === filtroMes) && t.estado === "atendido" && (t.tipoServicio || "").includes("Cable")) conCable++;
     });

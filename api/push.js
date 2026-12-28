@@ -72,6 +72,8 @@ async function leerTrabajo(db, id) {
     return doc.exists ? { id, ...doc.data() } : null;
 }
 
+const nombreZona = (t) => String(t.zona || "").toLowerCase() === "lurin" ? "Lurín" : "Cono Norte";
+
 const exigirOficina = (yo) => {
     if (!ROLES_OFICINA.includes(yo.rol)) throw new ErrorHttp(403, "Tu rol no puede enviar este aviso");
 };
@@ -135,7 +137,7 @@ const acciones = {
             const n = await enviar(suyas, trabajos.length === 1
                 ? {
                     titulo: `📋 Nuevo trabajo asignado${t.ticket ? ` · ${t.ticket}` : ""}`,
-                    cuerpo: [t.cliente, t.detalle, t.fecha, t.horaInicio].filter(Boolean).join(" · "),
+                    cuerpo: [nombreZona(t), t.cliente, t.detalle, t.fecha, t.horaInicio].filter(Boolean).join(" · "),
                     tag: `trabajo-${t.id}`
                 }
                 : { titulo: "📋 Nuevos trabajos asignados", cuerpo: `Tienes ${trabajos.length} órdenes nuevas. Revisa tu bandeja.`, tag: "trabajos" });
@@ -173,6 +175,31 @@ const acciones = {
             if (!n) sinAvisos.push(gestor);
         }
         return { enviados, sinAvisos };
+    },
+
+    // Venta aprobada o rechazada: el estado, el motivo y el vendedor se leen del trabajo guardado
+    async resolucion({ db, yo, body, perfil }) {
+        if (!["admin", "ventas"].includes(yo.rol)) throw new ErrorHttp(403, "Tu rol no puede enviar este aviso");
+        const t = await leerTrabajo(db, body.trabajoId);
+        if (!t || !["alta", "venta_equipos"].includes(t.tipoTarea) || !["aprobada_wilton", "rechazada"].includes(t.estado)) return { enviados: 0 };
+
+        // Las ventas antiguas guardaban el nombre con ".VENTAS"
+        const limpio = (nombre) => normalizar(nombre).replace(/\.VENTAS/g, "");
+        const vendedor = limpio(t.vendedor);
+        if (!vendedor || vendedor === limpio(yo.nombre)) return { enviados: 0 };
+
+        const suyas = (await leerSuscripciones(db)).filter((s) => {
+            const p = perfil(s.email);
+            return !p.bloqueado && p.rol !== "tecnico" && limpio(p.nombre) === vendedor;
+        });
+        const rechazada = t.estado === "rechazada";
+        const motivo = String(t.notas || "").replace(/^\[RECHAZADA\] Motivo:\s*/, "").slice(0, 200);
+        const enviados = await enviar(suyas, {
+            titulo: `${rechazada ? "❌ Venta rechazada" : "✅ Venta aprobada"} · ${nombreZona(t)}`,
+            cuerpo: [t.ticket, t.cliente, rechazada && `Motivo: ${motivo || "sin detalle"}`].filter(Boolean).join(" · "),
+            tag: `venta-${t.id}`
+        });
+        return { enviados, sinAvisos: enviados ? [] : [vendedor] };
     },
 
     // El texto y las etiquetas se leen del comentario guardado, no del navegador
