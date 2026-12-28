@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v10"; // v10: modal de zona y pastilla por aprobar
+const CACHE_NAME = "ten-app-v11"; // v11: totales y filtros en celulares
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",

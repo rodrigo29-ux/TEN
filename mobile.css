@@ -217,6 +217,25 @@
     .fc .fc-toolbar { flex-wrap: wrap; gap: 8px; }
 }
 
+/* ---------- Totales y filtros del panel principal en celulares ---------- */
+@media (max-width: 600px) {
+    /* Totales: ninguna palabra se parte (RECHAZADAS, PENDIENTES...) */
+    #cardKpis .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #cardKpis .kpi-box { padding: 12px 8px !important; gap: 8px !important; min-width: 0; }
+    #cardKpis .kpi-icon { width: 32px !important; height: 32px !important; font-size: 1rem !important; flex-shrink: 0; }
+    #cardKpis .kpi-data { min-width: 0; }
+    #cardKpis .kpi-label { font-size: 0.68rem !important; word-break: normal !important; overflow-wrap: normal !important; }
+
+    /* Filtros: cada uno ocupa el ancho disponible, sin pasarse */
+    #panelFiltros .filtro-item { min-width: 0 !important; width: 100%; }
+
+    /* Rango de fechas: DEL y AL en dos filas, con el borrador a la derecha */
+    #cajaFiltroRangoFechas > div { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px !important; padding: 6px 8px !important; }
+    #cajaFiltroRangoFechas > div > span { margin-left: 0 !important; white-space: nowrap !important; word-break: normal !important; }
+    #cajaFiltroRangoFechas input { min-width: 0; min-height: 36px; }
+    #cajaFiltroRangoFechas button { grid-column: 3; grid-row: 1 / span 2; }
+}
+
 /* En pantallas chicas el selector multizona se distingue solo por su color */
 @media (max-width: 900px) {
     .zone-selector-container.multizona .zona-etiqueta { display: none; }
