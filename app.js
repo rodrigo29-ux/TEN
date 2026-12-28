@@ -89,6 +89,7 @@ let unsubscribeCobranzas = null;
 let nombreTecnicoLogueado = "";
 let zonaActual = "Norte";
 let esMultizona = false; // Asesor con permiso para vender en Norte y Lurín
+let unsubscribePorAprobar = null;
 
 const tecnicosNorte = ["MPACOTAIPE", "CALARCON", "JPATRICIO", "JCORDOVA", "RRONDON", "RLEON", "JLOLI", "JFERNANDEZ"];
 const tecnicosLurin = ["BILLS", "CIELO"];
@@ -410,6 +411,50 @@ window.cambiarZona = (z) => {
     localStorage.setItem("ten_zona_activa", z.toLowerCase());
     window.location.reload();
 };
+
+// Pastilla "por aprobar" de la zona que no está activa (Coordinador de Ventas y Admin Global)
+function vigilarPorAprobarOtraZona() {
+    const pastilla = document.getElementById("pastillaPorAprobar");
+    if (unsubscribePorAprobar) { unsubscribePorAprobar(); unsubscribePorAprobar = null; }
+    pastilla.style.display = "none";
+    if (!isCarlos && !(isAdmin && !isAdminLurin)) return;
+
+    const otra = zonaActual === "Lurin" ? "Norte" : "Lurin";
+    const nombre = otra === "Lurin" ? "Lurín" : "Norte";
+    const icono = otra === "Lurin" ? "🟠" : "🔵";
+    pastilla.className = `pastilla-zona zona-${otra.toLowerCase()}`;
+    pastilla.onclick = () => {
+        sessionStorage.setItem("ten_ver_por_aprobar", "1");
+        window.cambiarZona(otra);
+    };
+
+    const consulta = query(coleccionTrabajos, where("estado", "==", "por_aprobar_carlos"));
+    unsubscribePorAprobar = onSnapshot(consulta, (snapshot) => {
+        // Mismas reglas que la tabla (60 días y cliente válido), para que el número coincida al abrirla
+        const hace60Dias = new Date();
+        hace60Dias.setDate(hace60Dias.getDate() - 60);
+        const limite = hace60Dias.toISOString().split("T")[0];
+        let total = 0;
+        snapshot.forEach((d) => {
+            const t = d.data();
+            const zona = t.zona === "" ? "norte" : String(t.zona).toLowerCase();
+            if (zona === otra.toLowerCase() && t.cliente && !(t.fecha && t.fecha < limite)) total++;
+        });
+        pastilla.style.display = total ? "inline-flex" : "none";
+        pastilla.title = `Ver las ventas por aprobar de ${nombreZona(otra)}`;
+        pastilla.innerHTML = `<span class="pastilla-larga">${icono} ${nombre}: ${total} por aprobar</span><span class="pastilla-corta">${icono} ${nombre} (${total})</span>`;
+    }, (e) => console.error("Pastilla por aprobar:", e));
+}
+
+// Al llegar desde la pastilla: muestra todas las ventas por aprobar, de cualquier fecha
+function aplicarFiltroPorAprobar() {
+    if (!sessionStorage.getItem("ten_ver_por_aprobar")) return;
+    sessionStorage.removeItem("ten_ver_por_aprobar");
+    ["filtroFecha", "filtroFechaDesde", "filtroFechaHasta"].forEach((id) => { document.getElementById(id).value = ""; });
+    document.querySelectorAll("#estadoDropdown input").forEach((c) => { c.checked = c.value === "por_aprobar_carlos"; });
+    const casilla = document.querySelector("#estadoDropdown input[value='por_aprobar_carlos']");
+    document.getElementById("estadoDisplay").innerText = casilla.nextElementSibling.textContent.trim();
+}
 
 onAuthStateChanged(auth, async (user) => { 
     if (user) {
@@ -882,6 +927,7 @@ onAuthStateChanged(auth, async (user) => {
 
         actualizarFiltroTecnicos();
         cargarTrabajosEnVivo();
+        vigilarPorAprobarOtraZona();
 
         if(typeof window.renderizarTablaPlanesConfig === 'function') window.renderizarTablaPlanesConfig();
 
@@ -915,6 +961,7 @@ onAuthStateChanged(auth, async (user) => {
 
     } else {
         if (unsubscribeTrabajos) unsubscribeTrabajos();
+        if (unsubscribePorAprobar) { unsubscribePorAprobar(); unsubscribePorAprobar = null; }
         if (unsubscribeCobranzas) unsubscribeCobranzas();
         dbTrabajos = [];
         document.getElementById("login-view").style.display = "flex";
@@ -1354,6 +1401,7 @@ function cargarTrabajosEnVivo() {
         
         if (typeof window.verificarBloqueoAsistencia === "function") window.verificarBloqueoAsistencia();
         actualizarOpcionesFechas();
+        aplicarFiltroPorAprobar();
         if(typeof window.actualizarFiltrosCoordinador === "function") window.actualizarFiltrosCoordinador();
         
         window.renderizarTabla();
@@ -1714,6 +1762,44 @@ function detectarZonaVenta() {
     const norte = /\b(COMAS|LOS OLIVOS|PUENTE PIEDRA|SAN MARTIN DE PORRES|CARABAYLLO)\b/.test(texto);
     const lurin = /\b(LURIN|PACHACAMAC|VILLA EL SALVADOR|PUNTA HERMOSA)\b/.test(texto);
     return norte === lurin ? null : (norte ? "Norte" : "Lurin");
+}
+
+// Pregunta qué hacer si la dirección parece de la otra zona. Devuelve "cambiar", "guardar" o "cancelar"
+function preguntarZonaDudosa(elegida, sugerida) {
+    const modal = document.getElementById("modalZonaDudosa");
+    const opciones = {
+        cambiar: document.getElementById("btnZonaCambiar"),
+        guardar: document.getElementById("btnZonaGuardar"),
+        cancelar: document.getElementById("btnZonaCancelar")
+    };
+    document.getElementById("txtModalZonaSugerida").innerText = nombreZona(sugerida);
+    document.getElementById("txtModalZonaElegida").innerText = nombreZona(elegida);
+    opciones.cambiar.innerText = `Cambiar a ${nombreZona(sugerida)}`;
+    opciones.cambiar.className = `zona-${sugerida.toLowerCase()}`;
+    opciones.guardar.innerText = `Guardar en ${nombreZona(elegida)} de todas formas`;
+
+    return new Promise((resolver) => {
+        const cerrar = (respuesta) => {
+            document.removeEventListener("keydown", alTeclear, true);
+            modal.style.display = "none";
+            resolver(respuesta);
+        };
+        // En captura: así Escape cierra solo este modal y no el formulario de venta que está detrás
+        const alTeclear = (e) => {
+            if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); cerrar("cancelar"); }
+            if (e.key === "Tab") {
+                const botones = Object.values(opciones);
+                const paso = e.shiftKey ? -1 : 1;
+                e.preventDefault();
+                botones[(botones.indexOf(document.activeElement) + paso + botones.length) % botones.length].focus();
+            }
+        };
+        document.addEventListener("keydown", alTeclear, true);
+        for (const [respuesta, boton] of Object.entries(opciones)) boton.onclick = () => cerrar(respuesta);
+        modal.onclick = (e) => { if (e.target === modal) cerrar("cancelar"); };
+        modal.style.display = "flex";
+        opciones.cambiar.focus();
+    });
 }
 
 window.revisarZonaVenta = () => {
@@ -2450,9 +2536,16 @@ window.guardarTrabajo = async () => {
     if (esMultizona && !document.getElementById("formTrabajoId").value) {
         const elegida = document.getElementById("formSedeVenta").value;
         const sugerida = detectarZonaVenta();
-        if (sugerida && sugerida !== elegida && !confirm(`⚠️ La dirección parece de ${nombreZona(sugerida)}, pero la venta se guardará en ${nombreZona(elegida)}.\n\n¿Guardar en ${nombreZona(elegida)} de todas formas?`)) {
+        const respuesta = sugerida && sugerida !== elegida ? await preguntarZonaDudosa(elegida, sugerida) : "guardar";
+        if (respuesta !== "guardar") {
             if (btnGuardar) btnGuardar.disabled = false;
             window.pintarZonaInstalacion();
+            if (respuesta === "cambiar") {
+                // No se guarda aún: la zona exacta de la otra sede hay que elegirla
+                window.elegirZonaInstalacion(sugerida);
+                document.getElementById("formSubZona").focus();
+                mostrarToast(`📍 Zona cambiada a ${nombreZona(sugerida)}. Elige la Zona / Condominio Exacto y guarda.`);
+            }
             return;
         }
     }

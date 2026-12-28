@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v9"; // v9: vendedores multizona
+const CACHE_NAME = "ten-app-v10"; // v10: modal de zona y pastilla por aprobar
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",

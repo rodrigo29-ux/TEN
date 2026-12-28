@@ -466,6 +466,7 @@
                     <button type="button" class="topbar-btn mobile-menu-btn" onclick="window.toggleSidebar()">
                         <i class="fa-solid fa-bars"></i>
                     </button>
+                    <div class="zona-grupo">
                     <div class="zone-selector-container admin-only" id="contenedorSelectorZona">
                         <i class="fa-solid fa-location-dot"></i>
                         <span class="zona-etiqueta">Trabajando en</span>
@@ -473,6 +474,8 @@
                             <option value="Norte">CONO NORTE</option>
                             <option value="Lurin">LURÍN</option>
                         </select>
+                    </div>
+                    <button type="button" id="pastillaPorAprobar" class="pastilla-zona" style="display: none;"></button>
                     </div>
                 </div>
                 
@@ -2375,6 +2378,20 @@
 </div>
 
 <!-- Modal Rechazo Rápido -->
+<!-- La dirección de la venta parece de la otra zona (asesores multizona) -->
+<div class="modal-overlay" id="modalZonaDudosa" style="z-index: 1100;">
+    <div class="modal-content modal-v2 text-center max-w-sm" role="alertdialog" aria-modal="true" aria-labelledby="tituloZonaDudosa" aria-describedby="descZonaDudosa">
+        <i class="fa-solid fa-map-location-dot zona-dudosa-icono"></i>
+        <h3 id="tituloZonaDudosa" class="zona-dudosa-titulo">¿Es la zona correcta?</h3>
+        <p id="descZonaDudosa" class="zona-dudosa-texto">La dirección parece de <b id="txtModalZonaSugerida"></b>, pero la venta se guardará en <b id="txtModalZonaElegida"></b>.</p>
+        <div class="zona-dudosa-acciones">
+            <button type="button" id="btnZonaCambiar"></button>
+            <button type="button" id="btnZonaGuardar" class="btn-cancelar"></button>
+            <button type="button" id="btnZonaCancelar">Cancelar</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay" id="modalRechazoRapido">
     <div class="modal-content modal-v2 text-center max-w-sm" onclick="event.stopPropagation()">
         <button type="button" class="btn-close-x" onclick="cerrarModalRechazoRapido()">×</button>
@@ -3103,7 +3120,7 @@
     };
 </script>
 
-<script type="module" src="app.js?v=1002"></script>
+<script type="module" src="app.js?v=1003"></script>
 <script type="module" src="push.js?v=3"></script>
 
 <!-- REGISTRO DEL SERVICE WORKER (Para instalar la PWA) -->
