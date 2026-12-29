@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v12"; // v12: mejoras de Calidad / Post-Venta
+const CACHE_NAME = "ten-app-v13"; // v13: emojis de WhatsApp en Post-Venta y Averías
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",

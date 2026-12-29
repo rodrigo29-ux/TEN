@@ -735,8 +735,9 @@
             let linkEncuesta = `${window.location.origin}${rutaBase}/encuesta.html?id=${id}&z=${zonaUrl}`;
             let nombreCli = t.cliente.split(" ")[0];
             
-            let mensajeWsp = `¡Hola ${nombreCli}! 🌟 Hace poco nuestros técnicos repararon tu avería.\n\nAyúdanos a asegurar que tu servicio quedó perfecto calificando la visita en este breve enlace:\n\n🔗 ${linkEncuesta}\n\n¡Tu opinión es muy importante!`;
-            let urlWsp = `https://wa.me/51${telNum}?text=${encodeURIComponent(mensajeWsp)}`;
+            let mensajeWsp = `¡Hola ${nombreCli}! \uD83D\uDC4B Hace poco nuestros técnicos repararon tu avería.\n\nAyúdanos a asegurar que tu servicio quedó perfecto calificando la visita en este breve enlace:\n\n\uD83D\uDC47 ${linkEncuesta}\n\n¡Tu opinión es muy importante!`;
+            // Directo a api.whatsapp.com: la redirección de wa.me rompe los emojis (%EF%BF%BD)
+            let urlWsp = `https://api.whatsapp.com/send?phone=51${telNum}&text=${encodeURIComponent(mensajeWsp)}`;
             btnWsp.onclick = () => window.open(urlWsp, '_blank');
         } else {
             btnWsp.style.display = "none";
