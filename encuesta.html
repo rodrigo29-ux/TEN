@@ -168,6 +168,18 @@
             document.getElementById("lblTipoServicio").textContent = "reparación";
         }
 
+        function mostrarAviso(icono, titulo, texto) {
+            loaderScreen.style.display = "none";
+            formScreen.style.display = "none";
+            successScreen.innerHTML = `<i class='fa-solid ${icono}' style='color:#f59e0b;'></i><h2 style='margin: 0 0 10px 0; color: #1e293b;'>${titulo}</h2><p style='color: #475569;'>${texto}</p>`;
+            successScreen.style.display = "block";
+        }
+        const avisarYaRespondida = () => mostrarAviso("fa-star", "Encuesta ya respondida", "Ya hemos recibido tus respuestas anteriormente. ¡Muchas gracias por tu tiempo!");
+
+        // La avería volvió a los técnicos: se califica cuando terminen la nueva reparación
+        const averiaEnCurso = (data) => data.tipoTarea === "averia" && data.estado !== "atendido";
+        const avisarEnCurso = () => mostrarAviso("fa-screwdriver-wrench", "Seguimos atendiendo tu avería", "Podrás calificar la reparación en este mismo enlace cuando nuestros técnicos terminen.");
+
         async function initEncuesta() {
             if (!trabajoId) {
                 loaderScreen.innerHTML = "❌<br>Enlace inválido o incompleto.";
@@ -192,9 +204,11 @@
                 const data = docSnap.data();
 
                 if (data.encuestaPorCliente === true) {
-                    loaderScreen.style.display = "none";
-                    successScreen.innerHTML = "<i class='fa-solid fa-star' style='color:#f59e0b;'></i><h2 style='margin: 0 0 10px 0; color: #1e293b;'>Encuesta ya respondida</h2><p style='color: #475569;'>Ya hemos recibido tus respuestas anteriormente. ¡Muchas gracias por tu tiempo!</p>";
-                    successScreen.style.display = "block";
+                    avisarYaRespondida();
+                    return;
+                }
+                if (averiaEnCurso(data)) {
+                    avisarEnCurso();
                     return;
                 }
 
@@ -223,6 +237,14 @@
             
             try {
                 const refDoc = doc(db, "artifacts", appId, "public", "data", pathTrabajos, trabajoId);
+
+                // El caso pudo cambiar mientras el cliente tenía la encuesta abierta
+                const actual = (await getDoc(refDoc)).data();
+                if (actual?.tipoTarea === "averia") {
+                    if (actual.encuestaPorCliente === true) return avisarYaRespondida();
+                    if (averiaEnCurso(actual)) return avisarEnCurso();
+                }
+
                 const respuestas = {
                     encP1: formData.get("encP1"),
                     encP2: formData.get("encP2"),

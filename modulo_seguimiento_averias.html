@@ -407,7 +407,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-    import { getFirestore, collection, doc, updateDoc, onSnapshot, query, where, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { getFirestore, collection, doc, updateDoc, onSnapshot, query, where, getDocs, addDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCVqV5j0B-J96PwyHc0jmkdpNb5bBFAfOg",
@@ -546,6 +546,7 @@
             }
 
             window.renderizarTabla();
+            refrescarEncuestaAbierta();
         });
     }
 
@@ -723,6 +724,30 @@
         document.getElementById("boxAgendarLlamada").style.display = (val === "Volver a llamar") ? "block" : "none";
     };
 
+    // La encuesta de averías no usa encP4
+    const CAMPOS_ENCUESTA = ["encP1", "encP2", "encP3", "encP5"];
+
+    // Si ya respondió el cliente, se muestran sus respuestas y el gestor no puede cambiarlas
+    function pintarEncuesta(t) {
+        CAMPOS_ENCUESTA.forEach((c) => {
+            const campo = document.getElementById(c);
+            campo.value = t[c] || "";
+            campo.disabled = !!t.encuestaPorCliente;
+        });
+        document.getElementById("lblEncuestaOrigen").innerHTML = t.encuestaPorCliente
+            ? "✅ <b style='color: var(--success);'>El cliente llenó esta encuesta vía web.</b>"
+            : "Llénala tú si estás en llamada, o envíale el link al cliente.";
+    }
+
+    // El cliente respondió mientras el gestor tenía abierto "Gestionar"
+    function refrescarEncuestaAbierta() {
+        if (document.getElementById("modalGestion").style.display !== "flex") return;
+        const t = dbSeguimientos.find((x) => x.id === document.getElementById("segTrabajoId").value);
+        if (!t || !t.encuestaPorCliente || document.getElementById("encP1").disabled) return;
+        pintarEncuesta(t);
+        mostrarToast("⭐ El cliente acaba de responder la encuesta.");
+    }
+
     window.abrirModalGestion = (id) => {
         let t = dbSeguimientos.find(x => x.id === id);
         if (!t) return;
@@ -738,17 +763,7 @@
 
         window.toggleAgendarLlamada();
 
-        document.getElementById("encP1").value = t.encP1 || "";
-        document.getElementById("encP2").value = t.encP2 || "";
-        document.getElementById("encP3").value = t.encP3 || "";
-        document.getElementById("encP5").value = t.encP5 || "";
-
-        let lblOrigen = document.getElementById("lblEncuestaOrigen");
-        if (t.encuestaPorCliente) {
-            lblOrigen.innerHTML = "✅ <b style='color: var(--success);'>El cliente llenó esta encuesta vía web.</b>";
-        } else {
-            lblOrigen.innerHTML = "Llénala tú si estás en llamada, o envíale el link al cliente.";
-        }
+        pintarEncuesta(t);
 
         // GENERADOR DE LINK DE WHATSAPP
         let btnWsp = document.getElementById("btnEnviarWspEncuesta");
@@ -810,6 +825,7 @@
 
         try {
             let usuarioAccion = window.nombreUsuarioGlobal || "Gestor";
+            const encuestaGestor = Object.fromEntries(CAMPOS_ENCUESTA.map((c) => [c, document.getElementById(c).value]));
             let msgFinal = finalizar ? "✅ Seguimiento Archivado Exitosamente." : "✅ Progreso Guardado.";
             
             // ==========================================
@@ -844,8 +860,6 @@
                     const counterRef = doc(db, "artifacts", appId, "public", "data", "sistema", nombreDocContador);
                     const nuevoDocRef = doc(coleccionTrabajos); 
 
-                    const { runTransaction } = await import("https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js");
-                    
                     await runTransaction(db, async (transaction) => {
                         const counterDoc = await transaction.get(counterRef);
                         let actual = 0;
@@ -867,16 +881,36 @@
 
                 // 2. Modificamos el ticket original para DEVOLVERLO al NOC
                 const refDoc = doc(db, "artifacts", appId, "public", "data", "trabajos_v4", id);
-                await updateDoc(refDoc, {
-                    estado: "pendiente", // Lo regresamos a pendiente (sale de la bandeja de seguimiento y vuelve al radar técnico)
-                    tsFin: null,         // Le borramos la hora de fin para que el reloj reinicie
-                    tareaNocGenerada: true,
+                await runTransaction(db, async (tx) => {
+                    const actual = (await tx.get(refDoc)).data();
+                    if (actual.estado !== "atendido") return; // Ya se devolvió (doble clic u otro gestor)
+
+                    // La encuesta de esta reparación pasa al historial, para que el cliente pueda calificar la próxima
+                    const respuestas = {};
+                    ["encP1", "encP2", "encP3", "encP4", "encP5"].forEach((c) => {
+                        const valor = actual.encuestaPorCliente ? actual[c] : (encuestaGestor[c] || actual[c]);
+                        if (valor) respuestas[c] = valor;
+                    });
+                    const anteriores = actual.encuestasAnteriores || [];
+                    if (Object.keys(respuestas).length) {
+                        anteriores.push({ ...respuestas, porCliente: !!actual.encuestaPorCliente, motivo: calidad, gestor: usuarioAccion, ts: Date.now() });
+                    }
+
+                    tx.update(refDoc, {
+                        encuestasAnteriores: anteriores,
+                        encuestaPorCliente: false,
+                        encP1: null, encP2: null, encP3: null, encP4: null, encP5: null,
+
+                        estado: "pendiente", // Lo regresamos a pendiente (sale de la bandeja de seguimiento y vuelve al radar técnico)
+                        tsFin: null,         // Le borramos la hora de fin para que el reloj reinicie
+                        tareaNocGenerada: true,
                     
-                    // Borramos la revisión de calidad para que esté virgen la próxima vez que vuelva
-                    segCalidad: null,
-                    segNotas: null,
-                    seguimientoFinalizado: false,
-                    segUsuario: null
+                        // Borramos la revisión de calidad para que esté virgen la próxima vez que vuelva
+                        segCalidad: null,
+                        segNotas: null,
+                        seguimientoFinalizado: false,
+                        segUsuario: null
+                    });
                 });
                 
                 msgFinal = "⚠️ Reincidencia detectada. Ticket devuelto a los técnicos. Desaparecerá de tu bandeja hasta que lo vuelvan a reparar.";
@@ -891,10 +925,6 @@
                     segFechaLlamada: fechaLlamada,
                     segHoraLlamada: horaLlamada,
                     seguimientoFinalizado: finalizar,
-                    encP1: document.getElementById("encP1").value,
-                    encP2: document.getElementById("encP2").value,
-                    encP3: document.getElementById("encP3").value,
-                    encP5: document.getElementById("encP5").value,
                     segUsuario: usuarioAccion,
                     tsUltimaGestion: Date.now(),
                     fechaUltimaGestion: new Date().toISOString().split("T")[0],
@@ -902,7 +932,11 @@
                 };
 
                 const refDoc = doc(db, "artifacts", appId, "public", "data", "trabajos_v4", id);
-                await updateDoc(refDoc, updateData);
+                await runTransaction(db, async (tx) => {
+                    const actual = (await tx.get(refDoc)).data();
+                    // Con los datos del momento: si el cliente ya respondió, sus respuestas no se tocan
+                    tx.update(refDoc, actual.encuestaPorCliente ? updateData : { ...updateData, ...encuestaGestor });
+                });
 
                 if (calidad === "Volver a llamar") msgFinal = "📅 Llamada agendada correctamente.";
             }
