@@ -59,7 +59,7 @@
     <div class="container" id="formScreen" style="display: none;">
         <div class="welcome-text">
             Hola <b id="lblNombreCli" style="color: var(--primary);">Cliente</b>,<br>
-            Por favor califica tu reciente instalación.
+            Por favor califica tu reciente <span id="lblTipoServicio">instalación</span>.
         </div>
 
         <form id="encuestaForm">
@@ -150,6 +150,24 @@
             });
         });
 
+        // Mismas preguntas, opciones y campos que "Encuesta de Reparación" en modulo_seguimiento_averias.html.
+        // El formulario base es el de instalaciones; aquí solo se cambian los textos. Averías no usa encP4.
+        function usarPreguntasDeAveria() {
+            const preguntas = {
+                encP1: { titulo: "1. ¿Su servicio ya funciona con normalidad?", opciones: { "Sí": "✅ Sí, problema resuelto", "No": "❌ No, sigue fallando" } },
+                encP2: { titulo: "2. ¿El técnico le explicó la causa de la avería?" },
+                encP3: { titulo: "3. Amabilidad y trato del técnico:" },
+                encP5: { titulo: "4. Nivel de Satisfacción Final:" }
+            };
+            for (const [campo, { titulo, opciones = {} }] of Object.entries(preguntas)) {
+                const radios = document.querySelectorAll(`input[name="${campo}"]`);
+                radios[0].closest(".question-box").querySelector(".question-title").textContent = titulo;
+                radios.forEach(r => { if (opciones[r.value]) r.nextSibling.textContent = " " + opciones[r.value]; });
+            }
+            document.querySelector('input[name="encP4"]').closest(".question-box").remove();
+            document.getElementById("lblTipoServicio").textContent = "reparación";
+        }
+
         async function initEncuesta() {
             if (!trabajoId) {
                 loaderScreen.innerHTML = "❌<br>Enlace inválido o incompleto.";
@@ -182,6 +200,8 @@
 
                 document.getElementById("lblNombreCli").innerText = data.cliente ? data.cliente.split(" ")[0] : "Cliente";
                 
+                if (data.tipoTarea === "averia") usarPreguntasDeAveria();
+
                 loaderScreen.style.display = "none";
                 formScreen.style.display = "block";
 
@@ -203,14 +223,15 @@
             
             try {
                 const refDoc = doc(db, "artifacts", appId, "public", "data", pathTrabajos, trabajoId);
-                await updateDoc(refDoc, {
+                const respuestas = {
                     encP1: formData.get("encP1"),
                     encP2: formData.get("encP2"),
                     encP3: formData.get("encP3"),
-                    encP4: formData.get("encP4"),
                     encP5: formData.get("encP5"),
                     encuestaPorCliente: true
-                });
+                };
+                if (formData.has("encP4")) respuestas.encP4 = formData.get("encP4"); // Solo instalaciones
+                await updateDoc(refDoc, respuestas);
 
                 formScreen.style.display = "none";
                 successScreen.style.display = "block";

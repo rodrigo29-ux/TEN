@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v14"; // v14: botón de WhatsApp de Averías
+const CACHE_NAME = "ten-app-v15"; // v15: encuesta propia para averías y tema en Calidad / Averías
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",
