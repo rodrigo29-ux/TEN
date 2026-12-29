@@ -128,16 +128,15 @@
             appId: "1:498950424371:web:fce299a98cf8e57f822046",
         };
 
-        const app = initializeApp(firebaseConfig);
+        // Con nombre propio, su sesión anónima no reemplaza la del personal en este navegador
+        const app = initializeApp(firebaseConfig, "encuesta");
         const db = getFirestore(app);
         const auth = getAuth(app); // INICIALIZAMOS AUTH
         const appId = typeof __app_id !== "undefined" ? __app_id : "ten-noc-app";
 
         const urlParams = new URLSearchParams(window.location.search);
         const trabajoId = urlParams.get('id');
-        const zonaCliente = urlParams.get('z') || 'norte'; // Atrapa la zona desde el Link
-
-        const pathTrabajos = zonaCliente === "lurin" ? "trabajos_lurin" : "trabajos_v4";
+        const pathTrabajos = "trabajos_v4"; // Norte y Lurín comparten la misma colección
 
         const formScreen = document.getElementById("formScreen");
 
@@ -189,7 +188,8 @@
             } catch (error) {
                 console.error(error);
                 // Si olvidaste el Paso 1, te mostrará exactamente qué falló aquí:
-                loaderScreen.innerHTML = `❌<br>Error de seguridad: ${error.message}<br><span style="font-size:11px; margin-top:10px; display:block; color:#64748b;">(Asegúrate de activar 'Anónimo' en Firebase)</span>`;
+                loaderScreen.innerHTML = `❌<br>Error de seguridad: <span id="lblErrorEncuesta"></span><br><span style="font-size:11px; margin-top:10px; display:block; color:#64748b;">(Asegúrate de activar 'Anónimo' en Firebase)</span>`;
+                document.getElementById("lblErrorEncuesta").textContent = error.message;
             }
         }
 
@@ -202,7 +202,7 @@
             const formData = new FormData(e.target);
             
             try {
-                const refDoc = doc(db, "artifacts", appId, "public", "data", "trabajos_v4", trabajoId);
+                const refDoc = doc(db, "artifacts", appId, "public", "data", pathTrabajos, trabajoId);
                 await updateDoc(refDoc, {
                     encP1: formData.get("encP1"),
                     encP2: formData.get("encP2"),

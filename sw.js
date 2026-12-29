@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v11"; // v11: totales y filtros en celulares
+const CACHE_NAME = "ten-app-v12"; // v12: mejoras de Calidad / Post-Venta
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",

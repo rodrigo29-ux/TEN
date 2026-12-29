@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <title>Post-Venta y Calidad - TEN NOC</title>
     <meta name="theme-color" content="#0f172a">
+    <!-- Antes de los estilos, para que no parpadee en claro -->
+    <script>document.documentElement.setAttribute("data-theme", localStorage.getItem("temaTen") || "dark");</script>
     
     <link rel="icon" href="logo.ico" type="image/x-icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -17,6 +19,31 @@
         .badge-seg-pendiente { background: rgba(245, 158, 11, 0.1); color: var(--warning); border: 1px solid var(--warning); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
         .badge-seg-ok { background: rgba(16, 185, 129, 0.1); color: var(--success); border: 1px solid var(--success); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
         .badge-seg-problema { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid var(--danger); padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
+
+        [data-theme="dark"] .app-content thead th,
+        [data-theme="dark"] .modal-content thead th { background-color: var(--bg-panel) !important; }
+        [data-theme="dark"] .form-control { color-scheme: dark; }
+
+        .app-content > .mb-4 { margin-bottom: 20px; }
+        .app-content > .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+        /* Título y zona activa, uno debajo del otro */
+        .titulo-modulo { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+        .titulo-modulo h2 { font-size: 1.2rem; line-height: 1.2; margin: 0; color: var(--text-main); }
+        .titulo-modulo .badge-macrozona { margin-bottom: 0; }
+
+        @media (max-width: 900px) {
+            .app-topbar .topbar-left { flex: 1 1 auto; min-width: 0; gap: 10px; }
+            .app-topbar .topbar-btn { flex-shrink: 0; }
+            .titulo-modulo h2 { font-size: 1rem; }
+            .app-content > .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .app-content > .kpi-grid .kpi-box:last-child { grid-column: 1 / -1; }
+        }
+
+        /* En celular, cliente y vendedor van arriba de la tarjeta (styles.css los flotaba sobre el detalle) */
+        @media (max-width: 900px) {
+            #tablaSeguimiento tr td:first-child { position: static; text-align: left; }
+        }
     </style>
     <link rel="stylesheet" href="mobile.css">
 </head>
@@ -68,7 +95,10 @@
             <header class="app-topbar">
                 <div class="topbar-left">
                     <button type="button" class="topbar-btn mobile-menu-btn" onclick="window.toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
-                    <h2 style="font-size: 1.2rem; margin: 0; color: var(--text-main);"><i class="fa-solid fa-clipboard-check text-blue"></i> Seguimiento de Instalaciones</h2>
+                    <div class="titulo-modulo">
+                        <h2><i class="fa-solid fa-clipboard-check text-blue"></i> Seguimiento de Instalaciones</h2>
+                        <span id="lblZonaActiva" class="badge-macrozona"></span>
+                    </div>
                 </div>
                 
                 <div class="topbar-right">
@@ -134,8 +164,8 @@
                             </select>
                         </div>
                         <div class="filtro-item flex-2">
-                            <label>Buscar Cliente:</label>
-                            <input type="text" id="buscador" class="form-control" placeholder="Escribe DNI o Nombre..." onkeyup="window.renderizarTabla()">
+                            <label>Buscar Cliente o Vendedor:</label>
+                            <input type="text" id="buscador" class="form-control" placeholder="DNI, cliente o vendedor..." onkeyup="window.renderizarTabla()">
                         </div>
                     </div>
                 </div>
@@ -172,7 +202,8 @@
 </div>
 
 <!-- Modal Gestión Post-Venta -->
-<div class="modal-overlay" id="modalGestion" onclick="window.cerrarModal()">
+<!-- Sin cierre al tocar fuera: se perdía lo escrito -->
+<div class="modal-overlay" id="modalGestion">
     <div class="modal-content modal-v2 max-w-md" onclick="event.stopPropagation()">
         <button type="button" class="btn-close-x" onclick="window.cerrarModal()">×</button>
         <h3 class="modal-title mb-4" style="color: #3b82f6;"><i class="fa-solid fa-headset"></i> Gestión Post-Venta</h3>
@@ -278,9 +309,22 @@
         <div class="modal-buttons mt-6" style="flex-direction: column; gap: 10px;">
             <div style="display: flex; gap: 10px; width: 100%;">
                 <button type="button" class="btn-cancelar" style="flex: 1;" onclick="window.cerrarModal()">Cancelar</button>
-                <button type="button" class="btn-guardar" style="flex: 1; background: var(--warning); color: #000;" onclick="window.guardarSeguimiento(false)"><i class="fa-solid fa-save"></i> Guardar Progreso</button>
+                <button type="button" class="btn-guardar" id="btnGuardarProgreso" style="flex: 1; background: var(--warning); color: #000;" onclick="window.guardarSeguimiento(false)"><i class="fa-solid fa-save"></i> Guardar Progreso</button>
             </div>
-            <button type="button" class="btn-guardar" style="width: 100%; background: var(--success);" onclick="window.guardarSeguimiento(true)"><i class="fa-solid fa-check-double"></i> Finalizar y Archivar Seguimiento</button>
+            <button type="button" class="btn-guardar" id="btnFinalizar" style="width: 100%; background: var(--success);" onclick="window.guardarSeguimiento(true)"><i class="fa-solid fa-check-double"></i> Finalizar y Archivar Seguimiento</button>
+        </div>
+    </div>
+</div>
+
+<!-- Guardar un caso archivado: el gestor decide si se reabre -->
+<div class="modal-overlay" id="modalReabrir" style="z-index: 1100;">
+    <div class="modal-content modal-v2" style="max-width: 420px; text-align: center;">
+        <h3 class="modal-title mb-4"><i class="fa-solid fa-box-archive" style="color: var(--warning);"></i> Caso archivado</h3>
+        <p id="lblReabrir" style="color: var(--text-main); font-size: 0.9rem; margin-bottom: 20px;"></p>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <button type="button" class="btn-guardar" id="btnMantenerArchivado" style="background: var(--success);"><i class="fa-solid fa-lock"></i> Guardar y mantener archivado</button>
+            <button type="button" class="btn-guardar" id="btnReabrirCaso" style="background: var(--warning); color: #000;"><i class="fa-solid fa-lock-open"></i> Guardar y reabrir</button>
+            <button type="button" class="btn-cancelar" id="btnCancelarReabrir">Cancelar</button>
         </div>
     </div>
 </div>
@@ -368,7 +412,7 @@
 <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
     import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-    import { getFirestore, collection, doc, updateDoc, onSnapshot, query, where, getDocs, addDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+    import { getFirestore, collection, doc, onSnapshot, query, where, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
     // TRADUCTOR DE 24H A 12H (AM/PM) PARA ESTE MÓDULO
     window.formato12h = (hora24) => {
@@ -377,6 +421,27 @@
     let ampm = h >= 12 ? "PM" : "AM"; h = h % 12; h = h ? h : 12; 
     let hStr = h < 10 ? "0" + h : h; return `${hStr}:${p[1]} ${ampm}`;
 };
+
+    // Los textos vienen de formularios y de la encuesta pública: nunca se insertan como HTML
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+    // Fecha AAAA-MM-DD en hora de Perú (UTC-5 todo el año), sin importar la hora del equipo
+    const fechaPeru = (ts = Date.now()) => new Date(ts - 5 * 3600000).toISOString().split("T")[0];
+
+    // Primer celular peruano válido de un campo que puede traer varios ("987654321 / 912345678")
+    function primerCelular(tel) {
+        const texto = String(tel ?? "");
+        const partes = [...texto.split(/[\/,;|\n]|\s-\s|\s+[yo]\s+/i), ...texto.split(/\s+/)].map((p) => p.replace(/\D/g, ""));
+        for (const p of partes) {
+            const m = p.match(/^(?:0{0,2}51)?(9\d{8})$/);
+            if (m) return m[1];
+        }
+        // Varios números pegados o separados solo por espacios
+        const pegado = texto.replace(/\D/g, "").match(/^(?:0{0,2}51)?(9\d{8})/);
+        return pegado ? pegado[1] : "";
+    }
+
+    const esProblema = (calidad) => calidad === "Falta Equipo" || calidad === "Queja";
 
     const firebaseConfig = {
         apiKey: "AIzaSyCVqV5j0B-J96PwyHc0jmkdpNb5bBFAfOg",
@@ -393,7 +458,7 @@
     const appId = typeof __app_id !== "undefined" ? __app_id : "ten-noc-app";
 
     // 🌍 ENRUTADOR DE EXCEL (Los trabajos se comparten, SOLO se separan los clientes)
-    const zonaSede = localStorage.getItem("ten_zona_activa") || "norte";
+    const zonaSede = localStorage.getItem("ten_zona_activa") === "lurin" ? "lurin" : "norte";
     window.dbLocalSede = zonaSede === "lurin" ? "TEN_DB_CLIENTES_LURIN" : "TEN_DB_CLIENTES";
 
     // OJO: Si estás en retención, pon "clientes_base" en vez de "clientes_V2"
@@ -419,6 +484,8 @@
 
     onAuthStateChanged(auth, async (user) => { 
     if (!user) { window.location.href = 'index.html'; return; }
+    // Sesión anónima que dejaba la encuesta antigua: se cierra para poder volver a entrar
+    if (!user.email) { await signOut(auth); window.location.href = 'index.html'; return; }
     const email = user.email.toLowerCase();
     
     const correosAdminGlobal = ["admin@ten.com", "rpacotaipe@ten.com", "eolortegui@ten.com", "jpalomino@ten.com", "dpacotaipe@ten.com"];
@@ -431,6 +498,7 @@
     
     // 🎯 REGLA NUEVA: solo admin global y admin lurín ven TODO el historial
     window.esAdminModulo = correosAdminGlobal.includes(email) || correosAdminLurin.includes(email);
+    let soloLurin = correosAdminLurin.includes(email);
 
     if (correosAdminGlobal.includes(email) || correosAdminLurin.includes(email) || coordinadoresVentas.includes(email) || areaCobranzas.includes(email)) {
         isAutorizado = true;
@@ -442,6 +510,7 @@
         if (!snap.empty) {
             let u = snap.docs[0].data();
             nombrePantalla = u.nombre || nombrePantalla;
+            if (u.rol) soloLurin = u.rol === "admin_lurin";
             if (u.bloqueado) isAutorizado = false;
             else if (["admin", "admin_lurin", "ventas", "cobranzas"].includes(u.rol)) isAutorizado = true;
             else isAutorizado = false;
@@ -454,6 +523,17 @@
 
     if (!isAutorizado) { window.location.href = 'index.html'; return; }
 
+    // El Admin de Lurín solo trabaja en Lurín, aunque el navegador recuerde otra zona (misma regla que app.js)
+    if (soloLurin && zonaSede !== "lurin") {
+        localStorage.setItem("ten_zona_activa", "lurin");
+        window.location.reload();
+        return;
+    }
+    const lblZona = document.getElementById("lblZonaActiva");
+    lblZona.classList.add(`zona-${zonaSede}`);
+    lblZona.innerHTML = `<i class="fa-solid fa-location-dot"></i> ZONA: ${zonaSede === "lurin" ? "LURÍN" : "CONO NORTE"}`;
+    lblZona.title = soloLurin ? "Tu usuario solo ve Lurín" : "Para cambiar de zona, vuelve al Inicio";
+
     window.nombreUsuarioGlobal = nombrePantalla; // Asegura que exista globalmente
 
     localStorage.setItem('ten_email', email); // Respaldo local antibug
@@ -462,7 +542,7 @@
     if(typeof window.cargarListasDesplegables === "function") window.cargarListasDesplegables();
 
     document.getElementById("dashboard-view").style.display = "block";
-    document.getElementById("lblUsuarioActivo").innerHTML = `<span style="font-size:10px; color:var(--text-muted); font-weight:900;">POST-VENTA</span><br><span style="font-size:14px; color:#3b82f6; font-weight:900;">${nombrePantalla}</span>`;
+    document.getElementById("lblUsuarioActivo").innerHTML = `<span style="font-size:10px; color:var(--text-muted); font-weight:900;">POST-VENTA</span><br><span style="font-size:14px; color:#3b82f6; font-weight:900;">${esc(nombrePantalla)}</span>`;
 
     cargarDatosSeguimiento();
 });
@@ -473,16 +553,15 @@
         const q = query(coleccionTrabajos, where("tipoTarea", "==", "alta"), where("estado", "==", "atendido"));
         onSnapshot(q, (snapshot) => {
             dbSeguimientos = [];
-            let zonaActiva = localStorage.getItem("ten_zona_activa") || "norte";
-            
             snapshot.forEach((doc) => { 
                 let t = doc.data();
                 // FILTRO MÁGICO: Solo atrapa las instalaciones de la zona actual
-                if ((t.zona || "Norte").toLowerCase() === zonaActiva.toLowerCase()) {
+                if ((t.zona || "Norte").toLowerCase() === zonaSede) {
                     dbSeguimientos.push({ id: doc.id, ...t }); 
                 }
             });
             window.renderizarTabla();
+            refrescarEncuestaAbierta();
         });
     }
 
@@ -526,7 +605,11 @@
             if (filtroDesde && t.fecha < filtroDesde) return;
             if (filtroHasta && t.fecha > filtroHasta) return;
 
-            let textoBusqueda = `${t.cliente} ${t.dni} ${t.tel} ${t.vendedor || ""} ${t.dir || ""}`.toLowerCase();
+            // Mismo formato que el NOC; las altas antiguas guardaban el nombre con ".VENTAS"
+            let vendedor = String(t.vendedor || "").trim().toUpperCase().replace(/\.VENTAS/g, "");
+            let nombreVendedor = vendedor || "Sin vendedor";
+
+            let textoBusqueda = `${t.cliente} ${t.dni} ${t.tel} ${nombreVendedor} ${t.dir || ""}`.toLowerCase();
             if (buscador && !textoBusqueda.includes(buscador)) return;
 
             let estCalidad = t.segCalidad || "Sin Contactar";
@@ -559,39 +642,39 @@
             let colorDias = diasDesde > 15 ? "var(--danger)" : diasDesde > 7 ? "var(--warning)" : "var(--success)";
 
             let infoCli = `
-                <span style="font-weight: 800; color: var(--text-main); font-size: 13px; display: block;">${t.cliente}</span>
-                <span style="font-family: monospace; font-size: 11px; color: var(--text-muted); display: block;">DNI: ${t.dni || "-"}</span>
-                <span style="font-size: 11px; color: var(--accent); font-weight: bold; display: block;"><i class="fa-solid fa-phone"></i> ${t.tel || "-"}</span>
+                <span style="font-weight: 800; color: var(--text-main); font-size: 13px; display: block;">${esc(t.cliente)}</span>
+                <span style="font-size: 12px; font-weight: 800; color: ${vendedor ? "var(--danger)" : "var(--text-muted)"}; display: block; margin: 2px 0;"><i class="fa-solid fa-user-tie"></i> VENDEDOR: ${esc(nombreVendedor)}</span>
+                <span style="font-family: monospace; font-size: 11px; color: var(--text-muted); display: block;">DNI: ${esc(t.dni || "-")}</span>
+                <span style="font-size: 11px; color: var(--accent); font-weight: bold; display: block;"><i class="fa-solid fa-phone"></i> ${esc(t.tel || "-")}</span>
             `;
 
             let infoAlta = `
-                <span style="font-size: 11px; font-weight: bold; color: var(--purple); display: block;">${t.detalle || "Alta de Internet"}</span>
-                <span style="font-size: 11px; color: var(--text-muted); display: block;"><i class="fa-regular fa-calendar-check"></i> Inst: ${t.fecha || "-"}</span>
-                <span style="font-size: 11px; color: var(--text-muted); display: block;"><i class="fa-solid fa-user-tie"></i> Vend: ${t.vendedor || "-"}</span>
-                <span style="font-size: 11px; color: var(--text-muted); display: block;"><i class="fa-solid fa-helmet-safety"></i> Tec: ${Array.isArray(t.tecnicos) ? t.tecnicos.join(", ") : t.tecnicos}</span>
+                <span style="font-size: 11px; font-weight: bold; color: var(--purple); display: block;">${esc(t.detalle || "Alta de Internet")}</span>
+                <span style="font-size: 11px; color: var(--text-muted); display: block;"><i class="fa-regular fa-calendar-check"></i> Inst: ${esc(t.fecha || "-")}</span>
+                <span style="font-size: 11px; color: var(--text-muted); display: block;"><i class="fa-solid fa-helmet-safety"></i> Tec: ${esc(Array.isArray(t.tecnicos) ? t.tecnicos.join(", ") : t.tecnicos)}</span>
                 <span style="font-size: 11px; color: ${colorDias}; font-weight: bold; display: block; margin-top: 4px;"><i class="fa-regular fa-clock"></i> Hace ${diasDesde} días</span>
             `;
 
             let htmlLlamada = "";
             if (estCalidad === "Volver a llamar" && t.segFechaLlamada) {
-                htmlLlamada = `<br><span style="font-size: 11px; color: #3b82f6; font-weight: bold; display: inline-block; margin-top: 5px;"><i class="fa-solid fa-phone-volume"></i> Agendado: ${t.segFechaLlamada} ${window.formato12h(t.segHoraLlamada)}</span>`;
+                htmlLlamada = `<br><span style="font-size: 11px; color: #3b82f6; font-weight: bold; display: inline-block; margin-top: 5px;"><i class="fa-solid fa-phone-volume"></i> Agendado: ${esc(t.segFechaLlamada)} ${esc(window.formato12h(t.segHoraLlamada))}</span>`;
             }
 
             // 🔥 LOGICA NUEVA PARA EL ESTADO
-            let textoEstado = finalizado ? (estCalidad === "No contestó" ? '<i class="fa-solid fa-phone-slash"></i> NO CONTESTÓ (ARCHIVADO)' : '<i class="fa-solid fa-lock"></i> ARCHIVADO') : estCalidad;
+            let textoEstado = finalizado ? (estCalidad === "No contestó" ? '<i class="fa-solid fa-phone-slash"></i> NO CONTESTÓ (ARCHIVADO)' : '<i class="fa-solid fa-lock"></i> ARCHIVADO') : esc(estCalidad);
 
             let infoSeg = `
                 <div style="display:flex; align-items:center; gap:8px;">
                     <span class="${badgeClass}" style="${estCalidad === 'No contestó' ? 'color: var(--text-muted); border-color: var(--border); background: rgba(0,0,0,0.05);' : ''}">${textoEstado}</span>
-                    ${t.segUsuario ? `<span style="font-size: 9px; font-weight: bold; background: rgba(59, 130, 246, 0.1); color: #3b82f6; padding: 2px 6px; border-radius: 4px; border: 1px dashed #3b82f6;"><i class="fa-solid fa-user-check"></i> Gestor: ${t.segUsuario}</span>` : ''}
+                    ${t.segUsuario ? `<span style="font-size: 9px; font-weight: bold; background: rgba(59, 130, 246, 0.1); color: #3b82f6; padding: 2px 6px; border-radius: 4px; border: 1px dashed #3b82f6;"><i class="fa-solid fa-user-check"></i> Gestor: ${esc(t.segUsuario)}</span>` : ''}
                 </div>
                 ${htmlLlamada}
-                ${t.segFechaPago ? `<span style="font-size: 11px; color: var(--success); font-weight: bold; display: block; margin-top: 5px;"><i class="fa-regular fa-calendar-check"></i> 1er Pago: ${t.segFechaPago}</span>` : ''}
-                ${t.segNotas ? `<div style="font-size: 10px; color: var(--text-muted); margin-top: 5px; font-style: italic;">"${t.segNotas}"</div>` : '<div style="font-size: 10px; color: var(--text-muted); margin-top: 5px;">Sin notas registradas.</div>'}
+                ${t.segFechaPago ? `<span style="font-size: 11px; color: var(--success); font-weight: bold; display: block; margin-top: 5px;"><i class="fa-regular fa-calendar-check"></i> 1er Pago: ${esc(t.segFechaPago)}</span>` : ''}
+                ${t.segNotas ? `<div style="font-size: 10px; color: var(--text-muted); margin-top: 5px; font-style: italic;">"${esc(t.segNotas)}"</div>` : '<div style="font-size: 10px; color: var(--text-muted); margin-top: 5px;">Sin notas registradas.</div>'}
             `;
             let btnAccion = finalizado 
-                ? `<button class="btn-action-ui" onclick="window.abrirModalGestion('${t.id}')" style="background: rgba(148, 163, 184, 0.1); color: var(--text-muted); border: 1px solid var(--border);"><i class="fa-solid fa-eye"></i> Ver / Editar</button>`
-                : `<button class="btn-action-ui" onclick="window.abrirModalGestion('${t.id}')" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid #3b82f6;"><i class="fa-solid fa-phone-volume"></i> Gestionar</button>`;
+                ? `<button class="btn-action-ui" data-id="${esc(t.id)}" onclick="window.abrirModalGestion(this.dataset.id)" style="background: rgba(148, 163, 184, 0.1); color: var(--text-muted); border: 1px solid var(--border);"><i class="fa-solid fa-eye"></i> Ver / Editar</button>`
+                : `<button class="btn-action-ui" data-id="${esc(t.id)}" onclick="window.abrirModalGestion(this.dataset.id)" style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; border: 1px solid #3b82f6;"><i class="fa-solid fa-phone-volume"></i> Gestionar</button>`;
 
             let tr = document.createElement("tr");
             tr.innerHTML = `<td>${infoCli}</td><td>${infoAlta}</td><td>${infoSeg}</td><td style="text-align:center;">${btnAccion}</td>`;
@@ -616,16 +699,45 @@
         document.getElementById("boxAgendarLlamada").style.display = (val === "Volver a llamar") ? "block" : "none";
     };
 
+    const CAMPOS_ENCUESTA = ["encP1", "encP2", "encP3", "encP4", "encP5"];
+    const CAMPOS_GESTION = ["segFechaPago", "segCalidad", "segFechaLlamada", "segHoraLlamada", "segNotas", ...CAMPOS_ENCUESTA];
+    const estadoFormulario = () => JSON.stringify(CAMPOS_GESTION.map((c) => document.getElementById(c).value));
+    let formularioInicial = "";
+    let guardando = false;
+
+    // Si ya respondió el cliente, se muestran sus respuestas y el gestor no puede cambiarlas
+    function pintarEncuesta(t) {
+        CAMPOS_ENCUESTA.forEach((c) => {
+            const campo = document.getElementById(c);
+            campo.value = t[c] || "";
+            campo.disabled = !!t.encuestaPorCliente;
+        });
+        document.getElementById("lblEncuestaOrigen").innerHTML = t.encuestaPorCliente
+            ? "✅ <b style='color: var(--success);'>El cliente llenó esta encuesta vía web.</b>"
+            : "Llénala tú si estás en llamada, o envíale el link al cliente.";
+    }
+
+    // El cliente respondió mientras el gestor tenía abierto "Gestionar"
+    function refrescarEncuestaAbierta() {
+        if (guardando || document.getElementById("modalGestion").style.display !== "flex") return;
+        const t = dbSeguimientos.find((x) => x.id === document.getElementById("segTrabajoId").value);
+        if (!t || !t.encuestaPorCliente || document.getElementById("encP1").disabled) return;
+        const sinCambios = estadoFormulario() === formularioInicial;
+        pintarEncuesta(t);
+        if (sinCambios) formularioInicial = estadoFormulario();
+        mostrarToast("⭐ El cliente acaba de responder la encuesta.");
+    }
+
     window.abrirModalGestion = (id) => {
         let t = dbSeguimientos.find(x => x.id === id);
         if (!t) return;
 
         document.getElementById("segTrabajoId").value = id;
-        document.getElementById("lblCliNombre").innerText = t.cliente;
+        document.getElementById("lblCliNombre").innerText = t.cliente || "Cliente sin nombre";
         document.getElementById("lblCliDetalles").innerText = `Instalado: ${t.fecha} | Técnico: ${Array.isArray(t.tecnicos) ? t.tecnicos.join(", ") : t.tecnicos}`;
 
-        let hoy = new Date().toISOString().split('T')[0];
-        document.getElementById("segFechaPago").value = t.segFechaPago || hoy;
+        // Vacía hasta que el gestor la acuerde con el cliente
+        document.getElementById("segFechaPago").value = t.segFechaPago || "";
         
         document.getElementById("segCalidad").value = t.segCalidad || "Sin Contactar";
         document.getElementById("segFechaLlamada").value = t.segFechaLlamada || "";
@@ -634,29 +746,18 @@
 
         window.toggleAgendarLlamada(); // Dispara la visualización de las fechas si es necesario
 
-        document.getElementById("encP1").value = t.encP1 || "";
-        document.getElementById("encP2").value = t.encP2 || "";
-        document.getElementById("encP3").value = t.encP3 || "";
-        document.getElementById("encP4").value = t.encP4 || "";
-        document.getElementById("encP5").value = t.encP5 || "";
-
-        let lblOrigen = document.getElementById("lblEncuestaOrigen");
-        if (t.encuestaPorCliente) {
-            lblOrigen.innerHTML = "✅ <b style='color: var(--success);'>El cliente llenó esta encuesta vía web.</b>";
-        } else {
-            lblOrigen.innerHTML = "Llénala tú si estás en llamada, o envíale el link al cliente.";
-        }
+        pintarEncuesta(t);
+        formularioInicial = estadoFormulario();
 
         // GENERADOR DE LINK DE WHATSAPP (A prueba de fallos Vercel)
         let btnWsp = document.getElementById("btnEnviarWspEncuesta");
-        let telNum = t.tel ? t.tel.replace(/\D/g, '') : "";
-        if (telNum.length > 5) {
+        let telNum = primerCelular(t.tel);
+        if (telNum) {
             btnWsp.style.display = "inline-flex";
             let rutaActual = window.location.pathname;
             let rutaBase = rutaActual.substring(0, rutaActual.lastIndexOf('/'));
-            let zonaUrl = localStorage.getItem("ten_zona_activa") || "norte";
-            let linkEncuesta = `${window.location.origin}${rutaBase}/encuesta.html?id=${id}&z=${zonaUrl}`;
-            let nombreCli = t.cliente.split(" ")[0];
+            let linkEncuesta = `${window.location.origin}${rutaBase}/encuesta.html?id=${encodeURIComponent(id)}&z=${zonaSede}`;
+            let nombreCli = String(t.cliente || "").trim().split(" ")[0];
             
             let mensajeWsp = `¡Hola ${nombreCli}! 🌟 Gracias por confiar en nosotros.\n\nAyúdanos a mejorar calificando tu reciente instalación en este breve enlace (te tomará menos de 1 minuto):\n\n🔗 ${linkEncuesta}\n\n¡Tu opinión es muy importante!`;
             let urlWsp = `https://wa.me/51${telNum}?text=${encodeURIComponent(mensajeWsp)}`;
@@ -673,10 +774,43 @@
     };
 
     document.addEventListener('keydown', function(e) {
-        if (e.key === "Escape" && document.getElementById("modalGestion").style.display === "flex") {
-            window.cerrarModal();
+        if (e.key !== "Escape") return;
+        const abierto = (id) => document.getElementById(id).style.display === "flex";
+        if (abierto("modalReabrir")) document.getElementById("btnCancelarReabrir").click();
+        else if (abierto("modalHistorial")) window.cerrarModalHistorial();
+        else if (abierto("modalGestion") && !guardando) {
+            if (estadoFormulario() === formularioInicial) window.cerrarModal();
+            else mostrarToast("⚠️ Tienes cambios sin guardar. Guárdalos o toca Cancelar.");
         }
     });
+
+    // Devuelve "mantener", "reabrir" o null si cancela
+    function preguntarReabrir(calidad) {
+        const puedeSeguirArchivado = calidad !== "Sin Contactar" && calidad !== "Volver a llamar";
+        document.getElementById("lblReabrir").innerText = puedeSeguirArchivado
+            ? "¿Quieres guardar los cambios y dejarlo archivado, o reabrirlo para seguir gestionándolo?"
+            : `El estado "${calidad}" necesita que el caso vuelva a la bandeja de pendientes. ¿Quieres reabrirlo?`;
+        document.getElementById("btnMantenerArchivado").style.display = puedeSeguirArchivado ? "" : "none";
+        const modal = document.getElementById("modalReabrir");
+        modal.style.display = "flex";
+        return new Promise((resolver) => {
+            const responder = (r) => () => { modal.style.display = "none"; resolver(r); };
+            document.getElementById("btnMantenerArchivado").onclick = responder("mantener");
+            document.getElementById("btnReabrirCaso").onclick = responder("reabrir");
+            document.getElementById("btnCancelarReabrir").onclick = responder(null);
+        });
+    }
+
+    // Avería de calidad ya enviada al NOC por esta alta. Las antiguas no guardaban el vínculo: se buscan por DNI y dirección
+    async function buscarAveriaPrevia(t) {
+        if (t.tareaNocId) return t.tareaNocId;
+        if (!t.dni) return null;
+        const snap = await getDocs(query(coleccionTrabajos, where("dni", "==", t.dni), where("vendedor", "==", "ÁREA DE CALIDAD")));
+        const previas = snap.docs.filter((d) => (d.data().dir || "") === (t.dir || ""));
+        const abierta = previas.find((d) => !averiaCerrada(d.data()));
+        return (abierta || previas[0])?.id || null;
+    }
+    const averiaCerrada = (a) => a.estado === "atendido" || a.estado === "rechazada";
 
     // ==========================================
     // GUARDADO INTELIGENTE (Agendamiento añadido)
@@ -702,9 +836,21 @@
         let t = dbSeguimientos.find(x => x.id === id);
         if (!t) { mostrarToast("❌ Trabajo no encontrado."); return; }
 
-        mostrarToast("⏳ Guardando...");
+        if (guardando) return;
+        guardando = true;
+        const botones = ["btnGuardarProgreso", "btnFinalizar"].map((b) => document.getElementById(b));
+        botones.forEach((b) => { b.disabled = true; b.style.opacity = "0.6"; });
 
         try {
+            let reabrir = false;
+            if (t.seguimientoFinalizado && !finalizar) {
+                const decision = await preguntarReabrir(calidad);
+                if (!decision) return;
+                reabrir = decision === "reabrir";
+            }
+
+            mostrarToast("⏳ Guardando...");
+
             // 🧠 Recolector de Nombre Infalible (Sin listas estáticas)
             let usuarioAccion = window.nombreUsuarioGlobal;
             if (!usuarioAccion) {
@@ -718,51 +864,94 @@
                 segNotas: notas,
                 segFechaLlamada: fechaLlamada,
                 segHoraLlamada: horaLlamada,
-                seguimientoFinalizado: finalizar,
-                encP1: document.getElementById("encP1").value,
-                encP2: document.getElementById("encP2").value,
-                encP3: document.getElementById("encP3").value,
-                encP4: document.getElementById("encP4").value,
-                encP5: document.getElementById("encP5").value,
                 segUsuario: usuarioAccion, // <-- AQUI ATRAPA AL USUARIO INVISIBLEMENTE
                 tsUltimaGestion: Date.now(),
-                fechaUltimaGestion: new Date().toISOString().split("T")[0]
+                fechaUltimaGestion: fechaPeru()
             };
+            const encuestaGestor = {};
+            CAMPOS_ENCUESTA.forEach((c) => { encuestaGestor[c] = document.getElementById(c).value; });
 
-            let msgFinal = finalizar ? "✅ Seguimiento Archivado Exitosamente." : "✅ Progreso Guardado.";
-            let seGeneroTareaNoc = false;
+            let msgFinal = finalizar ? "✅ Seguimiento Archivado Exitosamente." : reabrir ? "🔓 Caso reabierto." : "✅ Progreso Guardado.";
 
-            if (calidad === "Falta Equipo" || calidad === "Queja") {
-                if (!t.tareaNocGenerada) {
-                    await addDoc(coleccionTrabajos, {
-                        tipoTarea: "averia",
-                        cliente: t.cliente || "Cliente",
-                        dni: t.dni || "",
-                        tel: t.tel || "",
-                        dir: t.dir || "",
-                        zona: t.zona || "Norte",
-                        fecha: new Date().toISOString().split("T")[0],
-                        estado: "pendiente",
-                        tecnicos: ["Sin Asignar"],
-                        detalle: calidad === "Falta Equipo" ? "Entrega de equipo faltante" : "Revisión por queja post-venta",
-                        notas: `[URGENTE POST-VENTA] ${notas}`,
-                        vendedor: "ÁREA DE CALIDAD"
-                    });
-                    
-                    updateData.tareaNocGenerada = true; 
-                    seGeneroTareaNoc = true;
+            const refDoc = doc(coleccionTrabajos, id);
+            const refContador = doc(db, "artifacts", appId, "public", "data", "sistema", zonaSede === "lurin" ? "contadores_tickets_lurin" : "contadores_tickets");
+            const refNueva = doc(coleccionTrabajos);
+            const averiaPreviaId = esProblema(calidad) ? await buscarAveriaPrevia(t) : null;
+
+            // Todo o nada, sobre los datos actuales del servidor: ni averías repetidas ni encuestas pisadas
+            const resultado = await runTransaction(db, async (tx) => {
+                const res = {};
+                const snapAlta = await tx.get(refDoc);
+                if (!snapAlta.exists()) throw new Error("La instalación ya no existe.");
+                const actual = snapAlta.data();
+                const cambios = { ...updateData, seguimientoFinalizado: finalizar || (actual.seguimientoFinalizado === true && !reabrir) };
+                if (!actual.encuestaPorCliente) Object.assign(cambios, encuestaGestor);
+
+                if (esProblema(calidad)) {
+                    const previaId = actual.tareaNocId || averiaPreviaId;
+                    const snapPrevia = previaId ? await tx.get(doc(coleccionTrabajos, previaId)) : null;
+                    const previa = snapPrevia && snapPrevia.exists() ? snapPrevia.data() : null;
+
+                    // Otra avería solo si es un problema nuevo: la anterior ya se cerró y el caso había salido de Queja/Falta Equipo
+                    const yaEnviada = previa
+                        ? !averiaCerrada(previa) || esProblema(actual.segCalidad)
+                        : actual.tareaNocGenerada === true && esProblema(actual.segCalidad);
+
+                    cambios.tareaNocGenerada = true;
+                    if (yaEnviada) {
+                        if (previa) {
+                            cambios.tareaNocId = previaId;
+                            if (!averiaCerrada(previa)) res.averiaExistente = previa.ticket || "sin número";
+                        }
+                    } else {
+                        const snapContador = await tx.get(refContador);
+                        const numero = ((snapContador.exists() && snapContador.data().AVE) || 0) + 1;
+                        const ticket = `${zonaSede === "lurin" ? "L-" : ""}AVE-${String(numero).padStart(4, "0")}`;
+                        const ahora = new Date();
+                        const enLima = { timeZone: "America/Lima" };
+                        const fechaExacta = ahora.toLocaleDateString("es-PE", enLima) + " " + ahora.toLocaleTimeString("es-PE", enLima);
+
+                        tx.set(refContador, { AVE: numero }, { merge: true });
+                        tx.set(refNueva, {
+                            tipoTarea: "averia",
+                            ticket,
+                            numeroTicket: numero,
+                            cliente: actual.cliente || "Cliente",
+                            dni: actual.dni || "",
+                            tel: actual.tel || "",
+                            dir: actual.dir || "",
+                            referencia: actual.referencia || "",
+                            zona: actual.zona || "Norte",
+                            subZona: actual.subZona || "OTRO",
+                            mapa: actual.mapa || "",
+                            caja: actual.caja || "",
+                            puerto: actual.puerto || "",
+                            linkCaja: actual.linkCaja || "",
+                            fecha: fechaPeru(),
+                            estado: "pendiente",
+                            tecnicos: ["Sin Asignar"],
+                            detalle: calidad === "Falta Equipo" ? "Entrega de equipo faltante" : "Revisión por queja post-venta",
+                            notas: `[URGENTE POST-VENTA] ${notas}`,
+                            vendedor: "ÁREA DE CALIDAD",
+                            creadoPor: usuarioAccion,
+                            fechaCreacionExacta: fechaExacta,
+                            bitacora: [{ usuario: "SISTEMA", msj: `Avería enviada desde Post-Venta por ${usuarioAccion}.`, fechaStr: fechaExacta, ts: ahora.getTime() }]
+                        });
+                        cambios.tareaNocId = refNueva.id;
+                        res.ticketNuevo = ticket;
+                    }
                 }
-            } else {
-                updateData.tareaNocGenerada = false;
-            }
 
-            const refDoc = doc(db, "artifacts", appId, "public", "data", "trabajos_v4", id);
-            await updateDoc(refDoc, updateData);
+                tx.update(refDoc, cambios);
+                return res;
+            });
 
             window.cerrarModal();
 
-            if (seGeneroTareaNoc) {
-                msgFinal = "⚠️ Problema detectado. Se ha enviado una tarea automática al NOC.";
+            if (resultado.ticketNuevo) {
+                msgFinal = `⚠️ Problema detectado. Se envió la avería ${resultado.ticketNuevo} al NOC.`;
+            } else if (resultado.averiaExistente) {
+                msgFinal = `✅ Guardado. El NOC ya tiene la avería ${resultado.averiaExistente}; no se creó otra.`;
             } else if (calidad === "Volver a llamar") {
                 msgFinal = "📅 Llamada agendada correctamente.";
             }
@@ -772,6 +961,9 @@
         } catch(e) {
             console.error(e);
             mostrarToast("❌ Error al guardar.");
+        } finally {
+            guardando = false;
+            botones.forEach((b) => { b.disabled = false; b.style.opacity = ""; });
         }
     };
 
@@ -784,7 +976,7 @@
     // REGISTRO DE ACTIVIDAD (AUDITORÍA)
     // ==========================================
     window.abrirModalHistorial = () => {
-        let hoy = new Date().toISOString().split("T")[0];
+        let hoy = fechaPeru();
         document.getElementById("filtroHistorialDesde").value = hoy;
         document.getElementById("filtroHistorialHasta").value = hoy;
         document.getElementById("filtroHistorialMes").value = "todos";
@@ -800,7 +992,7 @@
         let selG = document.getElementById("filtroGestorHistorial");
         let htmlGestores = '<option value="todos">Todos los Gestores</option>';
         [...gestoresUnicos].sort().forEach(g => {
-            htmlGestores += `<option value="${g}">${g}</option>`;
+            htmlGestores += `<option value="${esc(g)}">${esc(g)}</option>`;
         });
 
         // 2. REGLA DE PERMISOS ESTRICTA (Admins y Coord. de Ventas)
@@ -810,7 +1002,7 @@
             // Usuario Normal: Vaciamos la lista y lo bloqueamos en su propio nombre
             let miNombre = window.nombreUsuarioGlobal ? window.nombreUsuarioGlobal.toUpperCase() : "GESTOR";
             
-            selG.innerHTML = `<option value="${miNombre}">${miNombre}</option>`;
+            selG.innerHTML = `<option value="${esc(miNombre)}">${esc(miNombre)}</option>`;
             selG.value = miNombre;
             selG.disabled = true;
             selG.style.opacity = "0.6";
@@ -852,11 +1044,14 @@
             if (filtroG) {
                 let valG = filtroG.value;
                 filtroG.innerHTML = '<option value="todos">Todos los Gestores</option><option value="SIN GESTIONAR">⏳ Sin Gestionar Aún</option>';
-                gestores.forEach(g => filtroG.innerHTML += `<option value="${g}">${g}</option>`);
+                gestores.forEach(g => filtroG.innerHTML += `<option value="${esc(g)}">${esc(g)}</option>`);
                 filtroG.value = gestores.includes(valG) ? valG : "todos";
             }
         });
     };
+
+    // La hora exacta manda: corrige también las gestiones antiguas guardadas con la fecha de mañana
+    const fechaDeGestion = (t) => t.tsUltimaGestion ? fechaPeru(t.tsUltimaGestion) : (t.fechaUltimaGestion || t.fecha || "");
 
     window.renderizarHistorial = () => {
         let filtroDesde = document.getElementById("filtroHistorialDesde").value;
@@ -875,7 +1070,7 @@
         let finalizados = 0, conProblemas = 0, totalGestiones = 0;
 
         let historial = dbSeguimientos.filter(t => {
-            let fechaGestion = t.fechaUltimaGestion || t.fecha;
+            let fechaGestion = fechaDeGestion(t);
             if (!fechaGestion) return false;
 
             // Filtros de fecha y mes
@@ -912,23 +1107,23 @@
                 }
             } else if (calidad === "Falta Equipo" || calidad === "Queja") {
                 conProblemas++;
-                estadoAccion = `<span style="background: rgba(239, 68, 68, 0.1); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: bold;"><i class="fa-solid fa-triangle-exclamation"></i> ${calidad.toUpperCase()}</span>`;
+                estadoAccion = `<span style="background: rgba(239, 68, 68, 0.1); color: var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: bold;"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(calidad.toUpperCase())}</span>`;
             } else {
-                estadoAccion = `<span style="background: rgba(0, 229, 255, 0.1); color: var(--accent); padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: bold;"><i class="fa-solid fa-phone"></i> ${calidad.toUpperCase()}</span>`;
+                estadoAccion = `<span style="background: rgba(0, 229, 255, 0.1); color: var(--accent); padding: 4px 8px; border-radius: 4px; font-size: 10px; font-weight: bold;"><i class="fa-solid fa-phone"></i> ${esc(calidad.toUpperCase())}</span>`;
             }
 
             let horaReal = t.tsUltimaGestion ? new Date(t.tsUltimaGestion).toLocaleTimeString("es-PE", {hour: '2-digit', minute:'2-digit'}) : "--:--";
-            let fechaReal = t.fechaUltimaGestion || t.fecha || "";
+            let fechaReal = fechaDeGestion(t);
             
-            let nombreGestor = (t.segUsuario || "N/A").toUpperCase();
+            let nombreGestor = esc((t.segUsuario || "N/A").toUpperCase());
             if (nombreGestor === "GESTOR") nombreGestor = `<span style="color:var(--warning);"><i class="fa-solid fa-ghost"></i> Antiguo/Desconocido</span>`;
 
             tbody.innerHTML += `
                 <tr style="border-bottom: 1px solid var(--border);">
-                    <td style="font-weight: bold; color: var(--text-muted); font-size: 11px;">${fechaReal}<br><b style="color: var(--text-main); font-size: 13px;">${horaReal}</b></td>
+                    <td style="font-weight: bold; color: var(--text-muted); font-size: 11px;">${esc(fechaReal)}<br><b style="color: var(--text-main); font-size: 13px;">${horaReal}</b></td>
                     <td style="font-weight: bold; color: var(--text-main);">${nombreGestor}</td>
-                    <td><b style="font-size: 12px; display: block; color: var(--text-main);">${t.cliente}</b><span style="font-size: 10px; color: var(--text-muted);"><i class="fa-solid fa-id-card"></i> ${t.dni}</span></td>
-                    <td>${estadoAccion}<div style="font-size: 10px; color: var(--text-muted); margin-top: 4px; font-style: italic;">${t.segNotas ? '"' + t.segNotas + '"' : 'Sin notas de texto'}</div></td>
+                    <td><b style="font-size: 12px; display: block; color: var(--text-main);">${esc(t.cliente)}</b><span style="font-size: 10px; color: var(--text-muted);"><i class="fa-solid fa-id-card"></i> ${esc(t.dni || "-")}</span></td>
+                    <td>${estadoAccion}<div style="font-size: 10px; color: var(--text-muted); margin-top: 4px; font-style: italic;">${t.segNotas ? '"' + esc(t.segNotas) + '"' : 'Sin notas de texto'}</div></td>
                 </tr>
             `;
         });
@@ -991,7 +1186,7 @@
                 XLSX.utils.book_append_sheet(wb, ws, "Calidad_PostVenta");
                 
                 // 3. Formato estricto internacional (YYYY-MM-DD) sin caracteres invisibles
-                let hoySeguro = new Date().toISOString().split('T')[0];
+                let hoySeguro = fechaPeru();
                 XLSX.writeFile(wb, `Seguimiento_Instalaciones_${hoySeguro}.xlsx`);
                 
                 mostrarToast("✅ Excel descargado correctamente.");
@@ -1004,9 +1199,9 @@
 
     function mostrarToast(msg) {
         const t = document.getElementById("toast");
-        t.innerHTML = msg; t.className = "show";
+        t.textContent = msg; t.className = "show";
         setTimeout(() => { t.className = t.className.replace("show", ""); }, 3000);
     }
 </script>
 </body>
-</html>
+</html>
