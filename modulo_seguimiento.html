@@ -27,6 +27,13 @@
         .app-content > .mb-4 { margin-bottom: 20px; }
         .app-content > .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
+        .btn-wsp-encuesta { background: #25D366; color: #fff; font-size: 11px; font-weight: bold; padding: 8px 12px; border-radius: 20px; display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; text-decoration: none; cursor: pointer; }
+        .btn-wsp-encuesta:not([href]) { background: var(--border); color: var(--text-muted); cursor: not-allowed; }
+
+        /* En el pie en columna, mobile.css le daba 120px de alto */
+        #btnFinalizar { flex: 0 0 auto; }
+        #modalGestion .modal-buttons button { min-height: 44px; }
+
         /* Título y zona activa, uno debajo del otro */
         .titulo-modulo { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
         .titulo-modulo h2 { font-size: 1.2rem; line-height: 1.2; margin: 0; color: var(--text-main); }
@@ -163,6 +170,12 @@
                                 <!-- El Robot inyectará los usuarios aquí automáticamente -->
                             </select>
                         </div>
+                        <div class="filtro-item">
+                            <label for="filtroVendedor">Vendedor:</label>
+                            <select id="filtroVendedor" class="form-control" onchange="window.renderizarTabla()">
+                                <option value="todos">Todos los Vendedores</option>
+                            </select>
+                        </div>
                         <div class="filtro-item flex-2">
                             <label>Buscar Cliente o Vendedor:</label>
                             <input type="text" id="buscador" class="form-control" placeholder="DNI, cliente o vendedor..." onkeyup="window.renderizarTabla()">
@@ -254,7 +267,8 @@
         <div style="background: rgba(59, 130, 246, 0.05); border: 1px dashed #3b82f6; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;">
                 <label style="color: #3b82f6; font-weight: bold; margin: 0;"><i class="fa-solid fa-star"></i> Encuesta de Satisfacción</label>
-                <button type="button" id="btnEnviarWspEncuesta" style="background: #25D366; color: white; border: none; font-size: 11px; padding: 6px 12px; border-radius: 20px; cursor: pointer; font-weight: bold; display: inline-flex; align-items: center; gap: 5px; width: auto; flex-shrink: 0;"><i class="fa-brands fa-whatsapp" style="font-size: 14px;"></i> Enviar al Cliente</button>
+                <!-- Enlace real y no window.open: así no lo frena el bloqueo de ventanas emergentes -->
+                <a id="btnEnviarWspEncuesta" class="btn-wsp-encuesta" target="_blank" rel="noopener noreferrer external"><i class="fa-brands fa-whatsapp" style="font-size: 14px;"></i> <span id="lblEnviarWsp">Enviar al Cliente</span></a>
             </div>
             
             <p id="lblEncuestaOrigen" style="font-size: 10px; color: var(--text-muted); margin-bottom: 15px; font-style: italic;">Llénala tú si estás en llamada, o envíale el link al cliente.</p>
@@ -441,6 +455,10 @@
         return pegado ? pegado[1] : "";
     }
 
+    // Mismo formato que el NOC; las altas antiguas guardaban el nombre con ".VENTAS"
+    const SIN_VENDEDOR = "Sin vendedor";
+    const vendedorDe = (t) => String(t.vendedor || "").trim().toUpperCase().replace(/\.VENTAS/g, "") || SIN_VENDEDOR;
+
     const esProblema = (calidad) => calidad === "Falta Equipo" || calidad === "Queja";
 
     const firebaseConfig = {
@@ -560,9 +578,22 @@
                     dbSeguimientos.push({ id: doc.id, ...t }); 
                 }
             });
+            cargarFiltroVendedores();
             window.renderizarTabla();
             refrescarEncuestaAbierta();
         });
+    }
+
+    // Vendedores de las altas cargadas, en orden alfabético y con "Sin vendedor" al final. Conserva el elegido
+    function cargarFiltroVendedores() {
+        const select = document.getElementById("filtroVendedor");
+        const elegido = select.value;
+        const nombres = new Set(dbSeguimientos.map(vendedorDe));
+        const haySinVendedor = nombres.delete(SIN_VENDEDOR);
+        const lista = [...nombres].sort((a, b) => a.localeCompare(b, "es"));
+        if (haySinVendedor) lista.push(SIN_VENDEDOR);
+        select.replaceChildren(new Option("Todos los Vendedores", "todos"), ...lista.map((v) => new Option(v, v)));
+        select.value = lista.includes(elegido) ? elegido : "todos";
     }
 
     // ==========================================
@@ -572,6 +603,7 @@
         const tbody = document.getElementById("tablaSeguimiento");
         const filtroEstado = document.getElementById("filtroEstado").value;
         const filtroGestor = document.getElementById("filtroGestor")?.value || "todos";
+        const filtroVendedor = document.getElementById("filtroVendedor").value;
         const filtroDesde = document.getElementById("filtroFechaDesde")?.value || "";
         const filtroHasta = document.getElementById("filtroFechaHasta")?.value || "";
         const buscador = document.getElementById("buscador").value.toLowerCase();
@@ -605,9 +637,8 @@
             if (filtroDesde && t.fecha < filtroDesde) return;
             if (filtroHasta && t.fecha > filtroHasta) return;
 
-            // Mismo formato que el NOC; las altas antiguas guardaban el nombre con ".VENTAS"
-            let vendedor = String(t.vendedor || "").trim().toUpperCase().replace(/\.VENTAS/g, "");
-            let nombreVendedor = vendedor || "Sin vendedor";
+            let nombreVendedor = vendedorDe(t);
+            if (filtroVendedor !== "todos" && nombreVendedor !== filtroVendedor) return;
 
             let textoBusqueda = `${t.cliente} ${t.dni} ${t.tel} ${nombreVendedor} ${t.dir || ""}`.toLowerCase();
             if (buscador && !textoBusqueda.includes(buscador)) return;
@@ -643,7 +674,7 @@
 
             let infoCli = `
                 <span style="font-weight: 800; color: var(--text-main); font-size: 13px; display: block;">${esc(t.cliente)}</span>
-                <span style="font-size: 12px; font-weight: 800; color: ${vendedor ? "var(--danger)" : "var(--text-muted)"}; display: block; margin: 2px 0;"><i class="fa-solid fa-user-tie"></i> VENDEDOR: ${esc(nombreVendedor)}</span>
+                <span style="font-size: 12px; font-weight: 800; color: ${nombreVendedor === SIN_VENDEDOR ? "var(--text-muted)" : "var(--danger)"}; display: block; margin: 2px 0;"><i class="fa-solid fa-user-tie"></i> VENDEDOR: ${esc(nombreVendedor)}</span>
                 <span style="font-family: monospace; font-size: 11px; color: var(--text-muted); display: block;">DNI: ${esc(t.dni || "-")}</span>
                 <span style="font-size: 11px; color: var(--accent); font-weight: bold; display: block;"><i class="fa-solid fa-phone"></i> ${esc(t.tel || "-")}</span>
             `;
@@ -753,7 +784,6 @@
         let btnWsp = document.getElementById("btnEnviarWspEncuesta");
         let telNum = primerCelular(t.tel);
         if (telNum) {
-            btnWsp.style.display = "inline-flex";
             let rutaActual = window.location.pathname;
             let rutaBase = rutaActual.substring(0, rutaActual.lastIndexOf('/'));
             let linkEncuesta = `${window.location.origin}${rutaBase}/encuesta.html?id=${encodeURIComponent(id)}&z=${zonaSede}`;
@@ -761,10 +791,12 @@
             
             let mensajeWsp = `¡Hola ${nombreCli}! 🌟 Gracias por confiar en nosotros.\n\nAyúdanos a mejorar calificando tu reciente instalación en este breve enlace (te tomará menos de 1 minuto):\n\n🔗 ${linkEncuesta}\n\n¡Tu opinión es muy importante!`;
             let urlWsp = `https://wa.me/51${telNum}?text=${encodeURIComponent(mensajeWsp)}`;
-            btnWsp.onclick = () => window.open(urlWsp, '_blank');
+            btnWsp.href = urlWsp;
         } else {
-            btnWsp.style.display = "none";
+            btnWsp.removeAttribute("href");
         }
+        btnWsp.title = telNum ? `Se enviará al ${telNum}` : "El cliente no tiene un celular válido registrado";
+        document.getElementById("lblEnviarWsp").innerText = telNum ? "Enviar al Cliente" : "Sin celular válido";
 
         document.getElementById("modalGestion").style.display = "flex";
     };
