@@ -266,6 +266,7 @@
         }
     </style>
     <link rel="stylesheet" href="mobile.css">
+    <script src="anios.js?v=1"></script>
 </head>
 <body>
 
@@ -334,8 +335,8 @@
                     <div class="filtro-item" style="margin: 0;">
                         <label><i class="fa-solid fa-calendar-check"></i> Año:</label>
                         <select id="filtroAnio" class="form-control highlight-border-accent" onchange="window.procesarEstadisticas()">
-                            <option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option>
                         </select>
+<script>window.llenarSelectorAnio("filtroAnio");</script>
                     </div>
                     <div class="filtro-item" style="margin: 0;">
                         <label><i class="fa-solid fa-map-location-dot"></i> Macro-Zona:</label>
@@ -670,7 +671,7 @@ onAuthStateChanged(auth, async (user) => {
     let nombreBase = user.email.split("@")[0].toUpperCase();
     document.getElementById("lblUsuarioActivo").innerHTML = `<span style="font-size:10px; color:var(--text-muted); font-weight:900;">ANALÍTICA</span><br><span style="font-size:14px; color:var(--accent); font-weight:900;">${nombreBase}</span>`;
     
-    let mesActual = String(new Date().getMonth() + 1).padStart(2, '0');
+    let mesActual = window.fechaPeru().slice(5, 7);
     if(document.getElementById("filtroMes")) document.getElementById("filtroMes").value = mesActual;
 
     const savedTheme = localStorage.getItem("temaTen") || "light";
@@ -735,6 +736,7 @@ function cargarDatosAltas() {
 }
 
 window.procesarEstadisticas = () => {
+    window.llenarSelectorAnio("filtroAnio", dbAltas.map(t => t.fecha));
     const filtroMes = document.getElementById("filtroMes").value;
     const filtroAnio = document.getElementById("filtroAnio").value;
     const filtroSubZona = document.getElementById("filtroSubZona").value;

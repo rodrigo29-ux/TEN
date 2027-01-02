@@ -39,6 +39,7 @@
         .pago-sin-ventas { background: rgba(148, 163, 184, 0.1); color: var(--text-muted); border: 1px dashed var(--border); }
     </style>
     <link rel="stylesheet" href="mobile.css">
+    <script src="anios.js?v=1"></script>
 </head>
 <body>
 
@@ -106,10 +107,8 @@
                             <label><i class="fa-solid fa-calendar-check"></i> AÑO</label>
                             <select id="filtroAnio" class="form-control" onchange="window.procesarComisiones()">
                                 <option value="todos">Todos</option>
-                                <option value="2024">2024</option>
-                                <option value="2025">2025</option>
-                                <option value="2026" selected>2026</option>
                             </select>
+<script>window.llenarSelectorAnio("filtroAnio");</script>
                         </div>
                         
                         <div class="filtro-item" style="flex: 1; min-width: 140px;">
@@ -275,7 +274,8 @@
                 }
             });
             
-            let mesActual = String(new Date().getMonth() + 1).padStart(2, '0');
+            window.llenarSelectorAnio("filtroAnio", trabajosComisiones.map(t => t.fecha));
+            let mesActual = window.fechaPeru().slice(5, 7);
             let desde = document.getElementById("filtroDesde").value;
             let hasta = document.getElementById("filtroHasta").value;
             

@@ -1,4 +1,4 @@
-const CACHE_NAME = "ten-app-v15"; // v15: encuesta propia para averías y tema en Calidad / Averías
+const CACHE_NAME = "ten-app-v16"; // v16: selectores de año dinámicos
 const ASSETS_TO_CACHE = [
   // --- Archivos Locales ---
   "./",
@@ -8,6 +8,7 @@ const ASSETS_TO_CACHE = [
   "./styles.css",
   "./mobile.css",
   "./app.js",
+  "./anios.js?v=1",
   "./push.js",
   "./logo.png",
   "./logo-192.png",

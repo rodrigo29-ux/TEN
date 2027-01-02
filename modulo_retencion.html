@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="mobile.css">
+    <script src="anios.js?v=1"></script>
 </head>
 <body>
 
@@ -234,11 +235,8 @@
                         <label><i class="fa-solid fa-calendar-check"></i> AÑO</label>
                         <select id="filtroAnio" onchange="window.renderizarTablaCobranzas()">
                             <option value="todos">Todos los Años</option>
-                            <option value="2024">2024</option>
-                            <option value="2025">2025</option>
-                            <option value="2026" selected>2026</option>
-                            <option value="2027">2027</option>
                         </select>
+<script>window.llenarSelectorAnio("filtroAnio");</script>
                     </div>
 
                     <div class="filtro-item flex-2">
@@ -1152,6 +1150,7 @@ window.renderizarTablaCobranzas = (resetearPagina = true) => {
     let filtroCaso = document.getElementById("filtroCaso").value;
     let filtroGestor = document.getElementById("filtroGestor").value;
     let txtBuscar = document.getElementById("buscadorCobranzas").value.toLowerCase();
+    window.llenarSelectorAnio("filtroAnio", dbRetencion.map(t => t.anioDeuda || t.fecha));
     let filtroMes = document.getElementById("filtroMes") ? document.getElementById("filtroMes").value : "todos";
     let filtroAnio = document.getElementById("filtroAnio") ? document.getElementById("filtroAnio").value : "todos";
     

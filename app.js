@@ -231,8 +231,7 @@ window.cambiarVistaNOC = (vista) => {
         // 🔥 FIX: Mantenemos la lógica de fecha EXACTAMENTE IGUAL para ambas pestañas
         let inputFecha = document.getElementById("filtroFecha");
         if(inputFecha && !inputFecha.value) {
-            let hoyObj = new Date();
-            inputFecha.value = hoyObj.getFullYear() + "-" + String(hoyObj.getMonth() + 1).padStart(2, '0') + "-" + String(hoyObj.getDate()).padStart(2, '0');
+            inputFecha.value = window.fechaPeru();
         }
         
         if (typeof window.renderizarTabla === "function") window.renderizarTabla();
@@ -1401,6 +1400,7 @@ function cargarTrabajosEnVivo() {
         
         if (typeof window.verificarBloqueoAsistencia === "function") window.verificarBloqueoAsistencia();
         actualizarOpcionesFechas();
+        window.llenarSelectorAnio("filtroAnioNoc", dbTrabajos.map((t) => t.fecha));
         aplicarFiltroPorAprobar();
         if(typeof window.actualizarFiltrosCoordinador === "function") window.actualizarFiltrosCoordinador();
         
@@ -1898,7 +1898,7 @@ window.abrirModal = () => {
         // Limpiamos la foto de fachada para que no se herede de la venta anterior
         if(typeof window.limpiarFotoFachada === 'function') window.limpiarFotoFachada();
 
-        document.getElementById("formFecha").value = new Date().toISOString().split("T")[0];
+        document.getElementById("formFecha").value = window.fechaPeru();
         document.getElementById("searchResult").innerText = "";
         if(document.getElementById("seccionBitacora")) document.getElementById("seccionBitacora").style.display = "none";
 
@@ -2108,9 +2108,9 @@ window.editarTrabajo = (id) => {
     window.seleccionarTipoTarea(t.tipoTarea || "alta");
 
     if ((isWilton || isAdmin || isAdminLurin) && t.estado === "aprobada_wilton") {
-        document.getElementById("formFecha").value = new Date().toISOString().split("T")[0];
+        document.getElementById("formFecha").value = window.fechaPeru();
     } else {
-        document.getElementById("formFecha").value = t.fecha || new Date().toISOString().split("T")[0];
+        document.getElementById("formFecha").value = t.fecha || window.fechaPeru();
     }
 
     document.getElementById("formHoraInicio").value = t.horaInicio || "";
@@ -3357,6 +3357,11 @@ window.renderizarTabla = () => {
 
     const tecnicoFiltro = document.getElementById("filtroTecnico")?.value || "todos";
 
+    // MES y AÑO solo los ven admin, NOC y cobranzas; y una FECHA elegida tiene prioridad sobre ambos
+    const veFiltroPeriodo = isAdmin || isAdminLurin || isWilton || isCobranzas;
+    const hayFechaElegida = esVentasRango ? !!(fFechaDesde || fFechaHasta) : filtroFecha !== "todas";
+    const aplicaPeriodo = veFiltroPeriodo && !hayFechaElegida;
+
     // 1. FILTRAMOS TODA LA DATA PRIMERO
     let pGrafico = [];
     window.datosTablaFiltrados = [];
@@ -3385,8 +3390,8 @@ window.renderizarTabla = () => {
         let fechaObj = t.fecha ? String(t.fecha).split("-") : null;
         let anioT = fechaObj ? fechaObj[0] : ""; let mesT = fechaObj ? fechaObj[1] : "";
 
-        if (filtroAnio !== "todos" && anioT !== filtroAnio) return;
-        if (filtroMes !== "todos" && mesT !== filtroMes) return;
+        if (aplicaPeriodo && filtroAnio !== "todos" && anioT !== filtroAnio) return;
+        if (aplicaPeriodo && filtroMes !== "todos" && mesT !== filtroMes) return;
         if (esRetencion && !esRetiroNOC) return;
         if (filtroTipoTarea !== "todos" && t.tipoTarea !== filtroTipoTarea) return;
 
@@ -4501,7 +4506,7 @@ window.renderizarCalendario = () => {
     const lblSemana = document.getElementById("lblSemanaActual");
     if (!weekStrip || !dayHeader || !timelineMini) return;
 
-    const hoy = new Date();
+    const hoy = new Date(window.fechaPeru() + "T00:00:00");
     const lunesBase = new Date(hoy);
     lunesBase.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
     lunesBase.setHours(0, 0, 0, 0);
@@ -4514,9 +4519,9 @@ window.renderizarCalendario = () => {
     lblSemana.innerHTML = `<i class="fa-regular fa-calendar" style="color: var(--text-muted); margin-right: 5px;"></i> ${lunesBase.toLocaleDateString("es", opciones)} — ${domingo.toLocaleDateString("es", opciones)}`;
     lblSemana.style.color = "var(--text-main)";
 
-    const hoyStr = hoy.toISOString().split("T")[0];
+    const hoyStr = window.fechaPeru();
     if (!diaSeleccionado || diaSeleccionado < lunesBase.toISOString().split("T")[0] || diaSeleccionado > domingo.toISOString().split("T")[0]) {
-        diaSeleccionado = hoy >= lunesBase && hoy <= domingo ? hoyStr : lunesBase.toISOString().split("T")[0];
+        diaSeleccionado = semanaOffset === 0 ? hoyStr : lunesBase.toISOString().split("T")[0];
     }
 
     const diasSemana = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB", "DOM"];
@@ -4667,7 +4672,7 @@ window.renderizarCalendario = () => {
 // ============================================================ //
 
 window.navegarSemana = (offset) => { semanaOffset += offset; window.renderizarCalendario(); };
-window.irAHoy = () => { semanaOffset = 0; diaSeleccionado = new Date().toISOString().split("T")[0]; window.renderizarCalendario(); };
+window.irAHoy = () => { semanaOffset = 0; diaSeleccionado = window.fechaPeru(); window.renderizarCalendario(); };
 window.seleccionarDia = (fechaStr) => { diaSeleccionado = fechaStr; window.renderizarCalendario(); };
 window.filtrarPorCliente = (nombre) => {
     const buscador = document.getElementById("buscador");
@@ -4951,8 +4956,7 @@ function actualizarOpcionesFechas() {
 
     // Mágia de Auto-Selección: Solo la primera vez que entras forzamos la fecha de "Hoy" en todos los filtros
     if (!fechaAutoSeleccionada) {
-        let hoyObj = new Date();
-        let hoyStr = hoyObj.getFullYear() + "-" + String(hoyObj.getMonth() + 1).padStart(2, '0') + "-" + String(hoyObj.getDate()).padStart(2, '0');
+        let hoyStr = window.fechaPeru();
         
         if (inputFecha) inputFecha.value = hoyStr;
         if (inputDesde) inputDesde.value = hoyStr;

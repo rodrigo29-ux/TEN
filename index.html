@@ -38,6 +38,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
 
     <link rel="stylesheet" href="mobile.css">
+    <script src="anios.js?v=1"></script>
 </head>
 <body>
 
@@ -707,8 +708,9 @@
                     <div class="filtro-item admin-wilton-only">
                         <label><i class="fa-solid fa-calendar-days"></i> AÑO</label>
                         <select id="filtroAnioNoc" class="form-control" onchange="window.renderizarTabla()">
-                            <option value="todos">Todos</option><option value="2024">2024</option><option value="2025">2025</option><option value="2026" selected>2026</option>
+                            <option value="todos">Todos</option>
                         </select>
+<script>window.llenarSelectorAnio("filtroAnioNoc");</script>
                     </div>
 
                     <!-- NUEVO: FILTRO TIPO DE TRABAJO (Admin / NOC) -->
@@ -3004,7 +3006,7 @@
             <!-- 🔥 FIX: Le damos un ancho mínimo para que NO corte el texto -->
             <div style="text-align: right; min-width: 300px;">
                 <h1 style="font-size: 22px; margin: 0; color: #0ea5e9; text-transform: uppercase; font-weight: 900;">Reporte Ejecutivo</h1>
-                <p id="pdfRangoFechas" style="margin: 5px 0 0 0; font-size: 12px; font-weight: bold; color: #64748b; background: #f1f5f9; padding: 4px 10px; border-radius: 4px; display: inline-block;">Del 01/01/2026 al 31/01/2026</p>
+                <p id="pdfRangoFechas" style="margin: 5px 0 0 0; font-size: 12px; font-weight: bold; color: #64748b; background: #f1f5f9; padding: 4px 10px; border-radius: 4px; display: inline-block;">Del --/--/---- al --/--/----</p>
             </div>
         </div>
 
@@ -3120,7 +3122,7 @@
     };
 </script>
 
-<script type="module" src="app.js?v=1003"></script>
+<script type="module" src="app.js?v=1004"></script>
 <script type="module" src="push.js?v=3"></script>
 
 <!-- REGISTRO DEL SERVICE WORKER (Para instalar la PWA) -->

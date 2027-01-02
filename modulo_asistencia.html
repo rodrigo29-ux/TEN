@@ -80,6 +80,7 @@
         @keyframes pulse-shield { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
     </style>
     <link rel="stylesheet" href="mobile.css">
+    <script src="anios.js?v=1"></script>
 </head>
 <body>
 
@@ -1426,6 +1427,7 @@ document.body.insertAdjacentHTML('beforeend', `
 `);
 
 window.abrirModalSubirBoleta = () => {
+    window.llenarSelectorAnio("boletaAnio");
     let sel = document.getElementById("boletaTecnico");
     let tecnicosUnicos = [...new Set(Object.values(MAPA_NOMBRES_HUELLERO))].sort();
     sel.innerHTML = '<option value="">-- Seleccionar Trabajador --</option>';
@@ -1533,10 +1535,6 @@ document.body.insertAdjacentHTML('beforeend', `
         <div class="form-group">
             <label>Año (Carpeta Principal):</label>
             <select id="boletaAnio" class="form-control">
-                <option value="2024">2024</option>
-                <option value="2025" selected>2025</option>
-                <option value="2026">2026</option>
-                <option value="2027">2027</option>
             </select>
         </div>
         
